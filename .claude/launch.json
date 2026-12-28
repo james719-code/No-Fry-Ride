@@ -1,6 +1,9 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "app", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5273", "--strictPort"], "port": 5273 }
+    { "name": "app", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5273", "--strictPort"], "port": 5273 },
+    { "name": "map-worker", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", ".agy/worktrees/05-map", "run", "dev", "--", "--port", "5275", "--strictPort"], "port": 5275 },
+    { "name": "ui-worker", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", ".agy/worktrees/03-ui", "run", "dev", "--", "--port", "5276", "--strictPort"], "port": 5276 },
+    { "name": "landing-worker", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", ".agy/worktrees/06-landing", "run", "dev", "--", "--port", "5277", "--strictPort"], "port": 5277 }
   ]
 }

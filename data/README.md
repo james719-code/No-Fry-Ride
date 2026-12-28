@@ -1,0 +1,61 @@
+# Bicol Map Data Pipeline
+
+Node 22 ESM scripts that build all static map assets shipped in `public/map/` for the Bicol Region.
+
+## Scripts
+
+Run individually or all at once with `build-all.mjs`:
+
+```bash
+# Run everything in order with timings
+node data/build-all.mjs https://build.protomaps.com/YYYYMMDD.pmtiles
+
+# Or run individual stages:
+node data/build-terrain.mjs
+node data/build-tiles.mjs https://build.protomaps.com/YYYYMMDD.pmtiles
+node data/build-roads.mjs
+node data/build-places.mjs
+```
+
+### 1. `data/build-terrain.mjs` (offline)
+- Input: `data/source/bicol.glb`
+- Output: `public/map/terrain/{z}/{x}/{y}.png` (z5–z10, 256×256 RGB Terrarium PNGs over `detailBounds`)
+- Removes isolated one-vertex spikes, smoothly interpolates triangles using monotonicity-clamped cubic Bezier patches, clamps sea to `0 m`, aligns pixel edges across neighbouring tiles (`px = 255` matches `px = 0` of `x + 1`), and encodes PNGs with `node:zlib`.
+- Formula: `height = R * 256 + G + B / 256 - 32768`.
+
+### 2. `data/build-tiles.mjs <pmtiles-url>`
+- Input: remote Protomaps daily build PMTiles archive (v4 schema, z0–z15) + `data/source/provinces.geojson`
+- Output:
+  - `public/map/tiles/base.bin` (z0–z9)
+  - `public/map/tiles/10-{px}-{py}.bin` (z10–z12 grouped by z10 ancestor)
+  - `public/map/tiles/13-{px}-{py}.bin` (z13–z15 grouped by z13 ancestor)
+  - `public/map/tiles.json` (`{ version: 1, minzoom: 0, maxzoom: 15, source, bundles }`)
+- Keeps z0–z8 overlapping `[121.5, 11.0, 125.2, 15.2]` and z9–z15 within 5 km of the Bicol province outlines.
+- Preserves each tile's original gzip bytes via raw PMTiles reads (up to 12 concurrent requests).
+- Bundle format: `uint32` LE header length `H`, `H` bytes JSON `{ "z/x/y": [offset, length] }` (offsets from end of header), followed by raw tile bytes.
+- Caches completed bundles in `data/raw/tiles/<sourceHash>/` for resumable downloads.
+
+### 3. `data/build-roads.mjs`
+- Input: Overpass API (`way[highway]`, `way[route=ferry]`, `relation[type=restriction]`, nodes) split into 6 Bicol boxes, plus `data/source/provinces.geojson`.
+- Output: `public/map/roads.bin` matching `docs/agy/road-file.md`.
+- Sends one Overpass request at a time with `User-Agent: route-shade-map-build/1.0`, gzip encoding, exponential backoff on 429/504, and caches each raw box in `data/raw/roads/box-{i}.json.gz`.
+- Filters drivable roads within 3 km and ferries with both ends within 5 km of Bicol, applies one-way / speed / unpaved / ferry duration rules, joins dangling ferry ends to the nearest road node within 300 m, splits ways at shared/repeated nodes, drops disconnected fragments smaller than 200 nodes, and encodes single-`via`-node `no_*` and `only_*` turn restrictions.
+
+### 4. `data/build-places.mjs`
+- Input: `data/source/places.json`, `data/source/municipalities.json`, `data/source/provinces.geojson`, and Overpass API (`out center`) split into 6 boxes cached in `data/raw/places/box-{i}.json.gz`.
+- Output: `public/map/places.json` — compact array of `[name, kind, area, lng, lat, rank]` (under 4 MB), starting with the 114 Bicol cities and towns ranked by population, followed by named OSM villages, landmarks, transport hubs, and amenities deduplicated within 300 m.
+
+## Libraries (`data/lib/`)
+- `geo.mjs` — point-in-polygon with holes, Web Mercator tile math, geodesic distance, and grid-indexed region proximity checks (`createRegionIndex`).
+- `bundle.mjs` — `packBundle`, `readBundle`, `bundleNameForTile`.
+- `terrain.mjs` — GLB terrain parser, isolated spike filter, smooth mesh sampler, Terrarium codec, and `node:zlib` RGB PNG encoder/decoder.
+- `overpass.mjs` — box splitting, sequential cached Overpass fetcher with backoff, and element deduplication.
+- `roads.mjs` — pure road/ferry/restriction graph builder, binary encoder (`encodeRoads`), and validator/reader (`parseRoads`).
+- `places.mjs` — pure base-town loader, OSM POI classifier, province/nearest-town area assignment, and 300 m deduplicator.
+- `tiles.mjs` — exact quadtree tile enumerator and concurrency helper.
+
+## Testing
+
+```bash
+npx vitest run tests/data
+```
