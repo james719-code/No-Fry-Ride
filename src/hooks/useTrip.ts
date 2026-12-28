@@ -13,6 +13,12 @@ export const PLAN_DEBOUNCE_MS = 300
 export const MIN_TRAFFIC = 1
 export const MAX_TRAFFIC = 2.5
 
+export const TRAFFIC_PRESETS = [
+  { label: 'Light', value: 1 },
+  { label: 'Moderate', value: 1.4 },
+  { label: 'Heavy', value: 2 },
+] as const
+
 const VALID_ERROR_CODES = new Set<TripErrorCode>([
   'no-route',
   'outside-bicol',
@@ -42,10 +48,15 @@ function clampTraffic(value: number): number {
 
 interface SettledPlan {
   key: string
-  vehicleId: VehicleId
   planner: Planner
   plan: TripPlan | null
   error: TripErrorCode | null
+}
+
+export interface InitialTripParams {
+  from?: Place | null
+  to?: Place | null
+  vehicleId?: VehicleId | null
 }
 
 export interface UseTripOptions {
@@ -72,6 +83,7 @@ export interface UseTripResult {
   setVehicleId: (id: VehicleId) => void
   setTraffic: (value: number) => void
   setSelectedSeatId: (seatId: string | null) => void
+  applyInitialParams: (params: InitialTripParams) => void
 }
 
 export function useTrip(
@@ -108,17 +120,27 @@ export function useTrip(
 
   const [settled, setSettled] = useState<SettledPlan | null>(null)
   const requestSeqRef = useRef(0)
+  const skipDebounceOnceRef = useRef(false)
 
   const setFrom = useCallback((place: Place | null) => {
     setEndpoints((prev) => ({ ...prev, from: place }))
+    setSeating((prev) =>
+      prev.selectedSeatId === null ? prev : { ...prev, selectedSeatId: null },
+    )
   }, [])
 
   const setTo = useCallback((place: Place | null) => {
     setEndpoints((prev) => ({ ...prev, to: place }))
+    setSeating((prev) =>
+      prev.selectedSeatId === null ? prev : { ...prev, selectedSeatId: null },
+    )
   }, [])
 
   const swapPlaces = useCallback(() => {
     setEndpoints((prev) => ({ from: prev.to, to: prev.from }))
+    setSeating((prev) =>
+      prev.selectedSeatId === null ? prev : { ...prev, selectedSeatId: null },
+    )
   }, [])
 
   const setVehicleId = useCallback((nextId: VehicleId) => {
@@ -135,6 +157,21 @@ export function useTrip(
 
   const setTraffic = useCallback((value: number) => {
     setTrafficState(clampTraffic(value))
+  }, [])
+
+  const applyInitialParams = useCallback((params: InitialTripParams) => {
+    if (params.from && params.to) {
+      skipDebounceOnceRef.current = true
+    }
+    if (params.from !== undefined || params.to !== undefined) {
+      setEndpoints((prev) => ({
+        from: params.from ?? prev.from,
+        to: params.to ?? prev.to,
+      }))
+    }
+    if (params.vehicleId) {
+      setSeating({ vehicleId: params.vehicleId, selectedSeatId: null })
+    }
   }, [])
 
   const { from, to } = endpoints
@@ -158,10 +195,14 @@ export function useTrip(
     requestSeqRef.current += 1
 
     if (!requestKey || !hasEndpoints) {
+      skipDebounceOnceRef.current = false
       return
     }
 
-    const timer = setTimeout(() => {
+    const delay = skipDebounceOnceRef.current ? 0 : debounceMs
+    skipDebounceOnceRef.current = false
+
+    const runPlan = () => {
       const activeSeq = ++requestSeqRef.current
       planner
         .planTrip({
@@ -175,7 +216,6 @@ export function useTrip(
           if (activeSeq !== requestSeqRef.current) return
           setSettled({
             key: requestKey,
-            vehicleId,
             planner,
             plan: nextPlan,
             error: null,
@@ -186,14 +226,21 @@ export function useTrip(
           const code = extractErrorCode(err) ?? 'data-missing'
           setSettled({
             key: requestKey,
-            vehicleId,
             planner,
             plan: null,
             error: code,
           })
         })
-    }, debounceMs)
+    }
 
+    if (delay === 0) {
+      runPlan()
+      return () => {
+        requestSeqRef.current += 1
+      }
+    }
+
+    const timer = setTimeout(runPlan, delay)
     return () => {
       clearTimeout(timer)
       requestSeqRef.current += 1
@@ -218,9 +265,7 @@ export function useTrip(
     settled.key === requestKey &&
     settled.planner === planner
 
-  // Keep the last plan on screen while updating, but never against another vehicle's seats.
-  const plan =
-    requestKey !== null && settled?.vehicleId === vehicleId ? settled.plan : null
+  const plan = requestKey !== null && settled ? settled.plan : null
   const error = isCurrent ? settled.error : null
   const loading = requestKey !== null && !isCurrent
 
@@ -241,5 +286,6 @@ export function useTrip(
     setVehicleId,
     setTraffic,
     setSelectedSeatId,
+    applyInitialParams,
   }
 }

@@ -2,21 +2,18 @@ import { AlertCircle } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { TripErrorCode, TripPlan } from '@/core/api'
-import type { Vehicle } from '@/core/types'
-import { formatTripError, formatVerdict } from '@/components/verdict'
+import { formatTripError, type SeatAdvice } from '@/components/verdict'
 
 export interface VerdictPanelProps {
   plan: TripPlan | null
-  vehicle: Vehicle
-  selectedSeatId: string | null
+  advice: SeatAdvice | null
   loading: boolean
   error: TripErrorCode | null
 }
 
 export function VerdictPanel({
   plan,
-  vehicle,
-  selectedSeatId,
+  advice,
   loading,
   error,
 }: VerdictPanelProps) {
@@ -33,42 +30,43 @@ export function VerdictPanel({
 
   if (loading && !plan) {
     return (
-      <div role="status" aria-live="polite" className="flex flex-col gap-2 py-1">
-        <Skeleton className="h-5 w-4/5" />
-        <Skeleton className="h-4 w-3/5" />
+      <div
+        role="status"
+        aria-live="polite"
+        className="rounded-lg bg-muted p-4"
+      >
+        <Skeleton className="h-7 w-3/4 bg-border/60" />
+        <Skeleton className="mt-2 h-4 w-4/5 bg-border/60" />
         <span className="sr-only">Calculating sun exposure...</span>
       </div>
     )
   }
 
-  if (!plan) return null
+  if (!plan || !advice) return null
 
-  const verdict = formatVerdict(plan.result, vehicle, selectedSeatId)
-
-  const accentClass =
-    verdict.kind === 'best' || verdict.kind === 'night'
-      ? 'border-l-[var(--shade)]'
-      : verdict.kind === 'compare'
-        ? 'border-l-[var(--sun)]'
-        : 'border-l-border'
+  const surfaceClass =
+    advice.tone === 'sun'
+      ? 'bg-[var(--sun)] text-[var(--sun-foreground)]'
+      : 'bg-[var(--shade)] text-[var(--shade-foreground)]'
 
   return (
     <section
+      key={`${advice.tone}:${advice.headline}`}
       aria-label="Trip verdict"
       role="status"
       aria-live="polite"
-      className={`border-l-4 ${accentClass} py-1 pl-3.5`}
+      className={`verdict-transition rounded-lg px-4 py-3.5 ${surfaceClass}`}
     >
-      <p className="text-base font-semibold leading-snug text-foreground">
-        {verdict.primary}
+      <p className="font-display text-[26px] leading-[1.15] font-bold tracking-tight md:text-[30px]">
+        {advice.headline}
       </p>
-      {verdict.secondary && (
-        <p className="mt-1 text-sm leading-snug text-foreground">
-          {verdict.secondary}
+      {advice.detail && (
+        <p className="mt-1.5 text-[15px] leading-snug font-medium md:text-base">
+          {advice.detail}
         </p>
       )}
       {loading && (
-        <p className="mt-1 text-xs text-muted-foreground">Updating...</p>
+        <p className="mt-1.5 text-xs font-medium opacity-85">Updating...</p>
       )}
     </section>
   )

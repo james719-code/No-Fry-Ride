@@ -2,10 +2,12 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/bricolage-grotesque";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+    --font-display: 'Bricolage Grotesque Variable', sans-serif;
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
@@ -49,6 +51,7 @@
 }
 
 :root {
+    color-scheme: light;
     --background: #F8F5EF;
     --foreground: #171C24;
     --card: #FCFBF7;
@@ -82,23 +85,27 @@
     --sidebar-border: #CFC8BC;
     --sidebar-ring: #1F2733;
 
-    /* Sun (amber) and shade (blue-teal), with a 5-step scale between them. */
+    /* Sun (amber) and shade (blue-teal), with a clear 5-step scale through pale yellow. */
     --shade: #156E7D;
-    --sun: #D98216;
+    --sun: #D97B12;
+    --shade-foreground: #FFFFFF;
+    --sun-foreground: #131A22;
     --exposure-1: var(--shade);
-    --exposure-2: #5DA5B1;
-    --exposure-3: #D6CFAF;
-    --exposure-4: #EAB44B;
+    --exposure-2: #5BA8B3;
+    --exposure-3: #F5E58C;
+    --exposure-4: #F0B43C;
     --exposure-5: var(--sun);
     --exposure-1-fg: #FFFFFF;
-    --exposure-2-fg: #111822;
-    --exposure-3-fg: #171C24;
-    --exposure-4-fg: #171C24;
-    --exposure-5-fg: #171C24;
+    --exposure-2-fg: #131A22;
+    --exposure-3-fg: #131A22;
+    --exposure-4-fg: #131A22;
+    --exposure-5-fg: #131A22;
+    --seat-outline: #6B7280;
 }
 
 @media (prefers-color-scheme: dark) {
     :root:not(.light) {
+        color-scheme: dark;
         --background: #141C27;
         --foreground: #F3F1EC;
         --card: #1B2533;
@@ -131,22 +138,26 @@
         --sidebar-border: #344459;
         --sidebar-ring: #ECEAE4;
 
-        --shade: #339BAE;
-        --sun: #EA9922;
-        --exposure-1: var(--shade);
-        --exposure-2: #62B1BE;
-        --exposure-3: #BDB79B;
-        --exposure-4: #E5B04A;
+        --shade: #1B7383;
+        --sun: #E88F19;
+        --shade-foreground: #FFFFFF;
+        --sun-foreground: #111720;
+        --exposure-1: #2D93A5;
+        --exposure-2: #62B3BE;
+        --exposure-3: #EFE08B;
+        --exposure-4: #ECB13E;
         --exposure-5: var(--sun);
-        --exposure-1-fg: #0E141C;
-        --exposure-2-fg: #0E141C;
+        --exposure-1-fg: #0D141C;
+        --exposure-2-fg: #0D141C;
         --exposure-3-fg: #111720;
         --exposure-4-fg: #111720;
         --exposure-5-fg: #111720;
+        --seat-outline: #7C8FA6;
     }
 }
 
 .dark {
+    color-scheme: dark;
     --background: #141C27;
     --foreground: #F3F1EC;
     --card: #1B2533;
@@ -179,28 +190,72 @@
     --sidebar-border: #344459;
     --sidebar-ring: #ECEAE4;
 
-    --shade: #339BAE;
-    --sun: #EA9922;
-    --exposure-1: var(--shade);
-    --exposure-2: #62B1BE;
-    --exposure-3: #BDB79B;
-    --exposure-4: #E5B04A;
+    --shade: #1B7383;
+    --sun: #E88F19;
+    --shade-foreground: #FFFFFF;
+    --sun-foreground: #111720;
+    --exposure-1: #2D93A5;
+    --exposure-2: #62B3BE;
+    --exposure-3: #EFE08B;
+    --exposure-4: #ECB13E;
     --exposure-5: var(--sun);
-    --exposure-1-fg: #0E141C;
-    --exposure-2-fg: #0E141C;
+    --exposure-1-fg: #0D141C;
+    --exposure-2-fg: #0D141C;
     --exposure-3-fg: #111720;
     --exposure-4-fg: #111720;
     --exposure-5-fg: #111720;
+    --seat-outline: #7C8FA6;
+}
+
+@keyframes verdict-enter {
+    from {
+        opacity: 0.72;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.verdict-transition {
+    animation: verdict-enter 160ms ease-out;
+    transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+
+.seat-fill-transition {
+    transition: fill 160ms ease-out, stroke 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .verdict-transition {
+        animation: none;
+        transition: none;
+    }
+    .seat-fill-transition {
+        transition: none;
+    }
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--border);
+    border-radius: 9999px;
+  }
   body {
     @apply bg-background text-foreground;
-    }
+  }
   html {
     @apply font-sans;
-    }
+  }
 }

@@ -1,120 +1,233 @@
 import { describe, expect, it } from 'vitest'
-import { formatTripError, formatVerdict } from '../../src/components/verdict'
-import type { TripResult, Vehicle } from '../../src/core/types'
+import { formatTripError, seatAdvice } from '../../src/components/verdict'
+import type { SeatResult, TripResult, Vehicle } from '../../src/core/types'
+import { VEHICLES } from '../../src/core/vehicles'
 
-const TEST_VEHICLE: Vehicle = {
-  id: 'bus',
-  label: 'Bus',
-  width: 2.5,
-  length: 10,
-  height: 2.2,
-  openings: [],
-  seats: [
-    { id: 'D', label: 'Driver', x: -0.9, y: 4.2, facing: 0, isDriver: true },
-    { id: '3A', label: 'Left window, row 3', x: -0.9, y: 1, facing: 0 },
-    { id: '3D', label: 'Right window, row 3', x: 0.9, y: 1, facing: 0 },
-  ],
+function makeBusResult(
+  roadMinutes: number,
+  perSeat: (seatId: string, x: number, y: number) => { sun: number; weighted: number },
+  seatMatters = true,
+): TripResult {
+  const bus = VEHICLES.bus
+  const seats: SeatResult[] = bus.seats.map((seat) => {
+    const { sun, weighted } = perSeat(seat.id, seat.x, seat.y)
+    return {
+      seatId: seat.id,
+      sunMinutes: sun,
+      weightedMinutes: weighted,
+      exposure: [],
+    }
+  })
+
+  const passengerSeats = seats.filter(
+    (entry) => !bus.seats.find((s) => s.id === entry.seatId)?.isDriver,
+  )
+  const bestSeatId = passengerSeats.reduce((best, cur) =>
+    cur.weightedMinutes < best.weightedMinutes ? cur : best,
+  ).seatId
+
+  return { seats, roadMinutes, bestSeatId, seatMatters }
 }
 
-describe('formatVerdict', () => {
-  it('reports chosen seat sun minutes and recommends the best seat', () => {
+describe('seatAdvice', () => {
+  it('advises sitting on the right for a bus with a sunny left side and non-zero shade minutes', () => {
+    const result = makeBusResult(118, (seatId, x) => {
+      if (x < -0.2) return { sun: 52, weighted: 44 }
+      if (seatId === '1C' || seatId === '1D' || seatId === '2C' || seatId === '2D') {
+        return { sun: 28, weighted: 22 }
+      }
+      if (seatId === '3C' || seatId === '3D' || seatId === '4C' || seatId === '4D') {
+        return { sun: 22, weighted: 17 }
+      }
+      if (x > 0.2) return { sun: 12, weighted: 8 }
+      return { sun: 24, weighted: 18 }
+    })
+
+    const advice = seatAdvice(result, VEHICLES.bus)
+    expect(advice.headline).toBe('Sit on the right.')
+    expect(advice.detail).toBe(
+      'Best from row 5 back. About 12 of 118 min in the sun.',
+    )
+    expect(advice.tone).toBe('shade')
+    expect(advice.side).toBe('right')
+    // Every good seat on rows 5..11 right side is included
+    expect(advice.goodSeatIds).toContain('5D')
+    expect(advice.goodSeatIds).toContain('11E')
+    expect(advice.goodSeatIds).not.toContain('2A')
+    expect(advice.detail).not.toContain('(0 min)')
+  })
+
+  it('does not promise shade at the left window when only that column is sunny', () => {
+    const windowX = Math.min(...VEHICLES.bus.seats.map((seat) => seat.x))
+    const result = makeBusResult(121, (seatId, x) => {
+      const row = Number(/^(\d+)/.exec(seatId)?.[1])
+      if (row < 4) return { sun: 90, weighted: 60 }
+      return x < windowX + 0.05 ? { sun: 29, weighted: 6 } : { sun: 0, weighted: 0 }
+    })
+    const advice = seatAdvice(result, VEHICLES.bus)
+    expect(advice.headline).toBe('Sit near the back.')
+    expect(advice.detail).toBe('Best from row 4 back, but not by the left window. No sun on this trip.')
+  })
+
+  it('handles a bus with many seats tied at zero sun without printing (0 min)', () => {
+    const result = makeBusResult(118, (seatId, x) => {
+      if (x < -0.2) return { sun: 48, weighted: 40 }
+      const rowMatch = /^(\d+)/.exec(seatId)
+      const row = rowMatch ? Number(rowMatch[1]) : 1
+      if (x > 0.2 && row >= 5) return { sun: 0, weighted: 0 }
+      if (x > 0.2) return { sun: 14, weighted: 10 }
+      return { sun: 20, weighted: 14 }
+    })
+
+    const advice = seatAdvice(result, VEHICLES.bus)
+    expect(advice.headline).toBe('Sit on the right.')
+    expect(advice.detail).toBe('Best from row 5 back. No sun on this trip.')
+    expect(advice.tone).toBe('shade')
+    expect(advice.goodSeatIds.length).toBeGreaterThanOrEqual(14)
+    expect(advice.headline).not.toContain('(0 min)')
+    expect(advice.detail).not.toContain('(0 min)')
+  })
+
+  it('advises sitting on the left when the right side gets the sun', () => {
+    const result = makeBusResult(60, (_seatId, x) => {
+      if (x > 0.2) return { sun: 35, weighted: 28 }
+      if (x < -0.2) return { sun: 6, weighted: 4 }
+      return { sun: 18, weighted: 14 }
+    })
+
+    const advice = seatAdvice(result, VEHICLES.bus)
+    expect(advice.headline).toBe('Sit on the left.')
+    expect(advice.side).toBe('left')
+    expect(advice.tone).toBe('shade')
+  })
+
+  it('compares front third and back third when left and right are symmetric', () => {
+    // Low sun straight ahead through the windscreen: left and right get equal sun,
+    // front rows get heavy sun, back rows stay shaded.
+    const result = makeBusResult(90, (_seatId, _x, y) => {
+      if (y > 1.0) return { sun: 45, weighted: 36 }
+      if (y > -1.5) return { sun: 20, weighted: 15 }
+      return { sun: 4, weighted: 2 }
+    })
+
+    const advice = seatAdvice(result, VEHICLES.bus)
+    expect(advice.headline).toBe('Sit near the back.')
+    expect(advice.side).toBe('back')
+    expect(advice.tone).toBe('shade')
+    expect(advice.detail).toContain('About 4 of 90 min in the sun.')
+  })
+
+  it('advises sitting near the front when the back gets more sun', () => {
+    const result = makeBusResult(90, (_seatId, _x, y) => {
+      if (y < -1.5) return { sun: 50, weighted: 40 }
+      if (y < 1.0) return { sun: 20, weighted: 15 }
+      return { sun: 3, weighted: 2 }
+    })
+
+    const advice = seatAdvice(result, VEHICLES.bus)
+    expect(advice.headline).toBe('Sit near the front.')
+    expect(advice.side).toBe('front')
+    expect(advice.tone).toBe('shade')
+    // Names up to two good seats preferring windows on the front
+    expect(advice.detail).toContain('Row 1, left window')
+  })
+
+  it('falls back to the best seat label when neither side nor front/back differs by 5%', () => {
+    const car: Vehicle = VEHICLES.car
     const result: TripResult = {
-      roadMinutes: 42,
-      bestSeatId: '3D',
+      roadMinutes: 100,
+      bestSeatId: '2B',
       seatMatters: true,
       seats: [
-        { seatId: 'D', sunMinutes: 20, weightedMinutes: 15, exposure: [] },
-        { seatId: '3A', sunMinutes: 18, weightedMinutes: 14, exposure: [] },
-        { seatId: '3D', sunMinutes: 4, weightedMinutes: 3, exposure: [] },
+        { seatId: '1A', sunMinutes: 30, weightedMinutes: 20, exposure: [] },
+        { seatId: '1B', sunMinutes: 25, weightedMinutes: 18, exposure: [] },
+        { seatId: '2A', sunMinutes: 26, weightedMinutes: 20, exposure: [] },
+        { seatId: '2B', sunMinutes: 10, weightedMinutes: 8, exposure: [] },
+        { seatId: '2C', sunMinutes: 26, weightedMinutes: 20, exposure: [] },
       ],
     }
 
-    const verdict = formatVerdict(result, TEST_VEHICLE, '3A')
-    expect(verdict).toEqual({
-      kind: 'compare',
-      primary: 'Left window, row 3: in the sun for 18 of 42 min.',
-      secondary: 'Best seat: right window, row 3 (4 min).',
-    })
+    // Left avg (2A=20) vs right avg (1B=18, 2C=20 => 19): diff 1 < 5
+    // Front avg (1B=18) vs back avg (20,8,20 => 16): diff 2 < 5
+    const advice = seatAdvice(result, car)
+    expect(advice.side).toBeNull()
+    expect(advice.headline).toBe('Back row, middle')
+    expect(advice.detail).toBe('About 10 of 100 min in the sun.')
   })
 
-  it('confirms when the chosen seat is already the best seat', () => {
-    const result: TripResult = {
-      roadMinutes: 42,
-      bestSeatId: '3D',
-      seatMatters: true,
-      seats: [
-        { seatId: 'D', sunMinutes: 20, weightedMinutes: 15, exposure: [] },
-        { seatId: '3A', sunMinutes: 18, weightedMinutes: 14, exposure: [] },
-        { seatId: '3D', sunMinutes: 4, weightedMinutes: 3, exposure: [] },
-      ],
-    }
-
-    const verdict = formatVerdict(result, TEST_VEHICLE, '3D')
-    expect(verdict).toEqual({
-      kind: 'best',
-      primary: 'Right window, row 3: in the sun for 4 of 42 min.',
-      secondary: 'Good pick. This is the shadiest seat.',
+  it('gives specific sunny-seat warning when a chosen seat is not among the good seats', () => {
+    const result = makeBusResult(100, (seatId, x) => {
+      if (seatId === '2A') return { sun: 41, weighted: 35 }
+      if (x < -0.2) return { sun: 38, weighted: 30 }
+      if (x > 0.2) return { sun: 5, weighted: 3 }
+      return { sun: 20, weighted: 15 }
     })
+
+    const advice = seatAdvice(result, VEHICLES.bus, '2A')
+    expect(advice.headline).toBe('Row 2, left window: 41 min in the sun.')
+    expect(advice.detail).toBe('Sit on the right instead: about 5 min.')
+    expect(advice.tone).toBe('sun')
+    expect(advice.kind).toBe('chosen-bad')
   })
 
-  it('states any seat works when seatMatters is false during daytime', () => {
-    const result: TripResult = {
-      roadMinutes: 42,
-      bestSeatId: '3D',
-      seatMatters: false,
-      seats: [
-        { seatId: 'D', sunMinutes: 12, weightedMinutes: 10, exposure: [] },
-        { seatId: '3A', sunMinutes: 12, weightedMinutes: 10, exposure: [] },
-        { seatId: '3D', sunMinutes: 11, weightedMinutes: 9.5, exposure: [] },
-      ],
-    }
-
-    const verdict = formatVerdict(result, TEST_VEHICLE, '3A')
-    expect(verdict).toEqual({
-      kind: 'any',
-      primary: 'Any seat works. The sun hits every seat about the same.',
-      secondary: null,
+  it('confirms when a chosen seat is among the good seats', () => {
+    const result = makeBusResult(118, (_seatId, x) => {
+      if (x < -0.2) return { sun: 45, weighted: 38 }
+      if (x > 0.2) return { sun: 5, weighted: 3 }
+      return { sun: 20, weighted: 15 }
     })
+
+    const advice = seatAdvice(result, VEHICLES.bus, '5D')
+    expect(advice.headline).toBe('Good pick.')
+    expect(advice.detail).toBe(
+      'Row 5, right window: about 5 of 118 min in the sun.',
+    )
+    expect(advice.tone).toBe('shade')
+    expect(advice.kind).toBe('chosen-good')
   })
 
-  it('states no sun on this trip at night when no seat gets sun', () => {
-    const result: TripResult = {
-      roadMinutes: 42,
-      bestSeatId: '3A',
-      seatMatters: false,
-      seats: [
-        { seatId: 'D', sunMinutes: 0, weightedMinutes: 0, exposure: [] },
-        { seatId: '3A', sunMinutes: 0, weightedMinutes: 0, exposure: [] },
-        { seatId: '3D', sunMinutes: 0, weightedMinutes: 0, exposure: [] },
-      ],
-    }
-
-    const verdict = formatVerdict(result, TEST_VEHICLE, '3A')
-    expect(verdict).toEqual({
-      kind: 'night',
-      primary: 'No sun on this trip. Sit anywhere.',
-      secondary: null,
+  it('confirms a zero-sun good chosen seat without printing (0 min)', () => {
+    const result = makeBusResult(60, (_seatId, x) => {
+      if (x < -0.2) return { sun: 35, weighted: 28 }
+      if (x > 0.2) return { sun: 0, weighted: 0 }
+      return { sun: 12, weighted: 9 }
     })
+
+    const advice = seatAdvice(result, VEHICLES.bus, '6D')
+    expect(advice.headline).toBe('Good pick.')
+    expect(advice.detail).toBe('Row 6, right window: no sun on this trip.')
+    expect(advice.detail).not.toContain('(0 min)')
+    expect(advice.tone).toBe('shade')
   })
 
-  it('shows the best seat summary when no seat has been selected yet', () => {
-    const result: TripResult = {
-      roadMinutes: 42,
-      bestSeatId: '3D',
-      seatMatters: true,
-      seats: [
-        { seatId: 'D', sunMinutes: 20, weightedMinutes: 15, exposure: [] },
-        { seatId: '3A', sunMinutes: 18, weightedMinutes: 14, exposure: [] },
-        { seatId: '3D', sunMinutes: 4, weightedMinutes: 3, exposure: [] },
-      ],
-    }
+  it('keeps the "any seat" wording when seatMatters is false', () => {
+    const result = makeBusResult(
+      42,
+      () => ({ sun: 12, weighted: 10 }),
+      false,
+    )
 
-    const verdict = formatVerdict(result, TEST_VEHICLE, null)
-    expect(verdict).toEqual({
-      kind: 'summary',
-      primary: 'Best seat: right window, row 3 (4 min).',
-      secondary: null,
-    })
+    const advice = seatAdvice(result, VEHICLES.bus, '3A')
+    expect(advice.headline).toBe('Any seat works.')
+    expect(advice.detail).toBe('The sun hits every seat about the same.')
+    expect(advice.tone).toBe('shade')
+    expect(advice.goodSeatIds).toEqual([])
+    expect(advice.kind).toBe('any')
+  })
+
+  it('keeps the night wording when no seat gets sun', () => {
+    const result = makeBusResult(
+      42,
+      () => ({ sun: 0, weighted: 0 }),
+      false,
+    )
+
+    const advice = seatAdvice(result, VEHICLES.bus, '3A')
+    expect(advice.headline).toBe('No sun on this trip.')
+    expect(advice.detail).toBe('Sit anywhere.')
+    expect(advice.tone).toBe('shade')
+    expect(advice.goodSeatIds).toEqual([])
+    expect(advice.kind).toBe('night')
   })
 })
 

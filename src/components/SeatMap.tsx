@@ -11,13 +11,14 @@ import {
   computeVehicleLayout,
   exposureStep,
   findNextSeat,
+  seatShapePath,
   type ArrowDirection,
-  type SeatBox,
 } from '@/components/seatMapUtils'
 
 export interface SeatMapProps {
   vehicleId: VehicleId
   result: TripResult | null
+  goodSeatIds?: string[]
   selectedSeatId: string | null
   onSelectSeat: (seatId: string) => void
 }
@@ -31,92 +32,71 @@ const KEY_TO_DIRECTION: Record<string, ArrowDirection> = {
   ArrowRight: 'right',
 }
 
-function renderBackrest(box: SeatBox, strokeColor: string) {
-  const { seat, x, y, width, height } = box
-  const inset = 5
-  const facing = ((seat.facing % 360) + 360) % 360
-
-  // Draw a subtle bar on the back edge opposite the passenger's facing direction.
-  if (facing >= 45 && facing < 135) {
-    // Facing right (+x) -> backrest on left edge
-    return (
-      <line
-        x1={x + 3.5}
-        y1={y + inset}
-        x2={x + 3.5}
-        y2={y + height - inset}
-        stroke={strokeColor}
-        strokeWidth={2.5}
-        strokeLinecap="round"
-        opacity={0.55}
-      />
-    )
-  }
-  if (facing >= 225 && facing < 315) {
-    // Facing left (-x) -> backrest on right edge
-    return (
-      <line
-        x1={x + width - 3.5}
-        y1={y + inset}
-        x2={x + width - 3.5}
-        y2={y + height - inset}
-        stroke={strokeColor}
-        strokeWidth={2.5}
-        strokeLinecap="round"
-        opacity={0.55}
-      />
-    )
-  }
-  if (facing >= 135 && facing < 225) {
-    // Facing backward (-y) -> backrest on top edge
-    return (
-      <line
-        x1={x + inset}
-        y1={y + 3.5}
-        x2={x + width - inset}
-        y2={y + 3.5}
-        stroke={strokeColor}
-        strokeWidth={2.5}
-        strokeLinecap="round"
-        opacity={0.55}
-      />
-    )
-  }
-  // Facing forward (+y, top of SVG) -> backrest on bottom edge
-  return (
-    <line
-      x1={x + inset}
-      y1={y + height - 3.5}
-      x2={x + width - inset}
-      y2={y + height - 3.5}
-      stroke={strokeColor}
-      strokeWidth={2.5}
-      strokeLinecap="round"
-      opacity={0.55}
-    />
-  )
-}
-
 function getSeatAriaLabel(
   seat: Seat,
   seatResult: SeatResult | undefined,
   roadMinutes: number | undefined,
-  isBest: boolean,
+  isGood: boolean,
 ): string {
   if (seat.isDriver) return `${seat.label}, driver seat, cannot be selected`
   const parts = [seat.label]
   if (seatResult && roadMinutes !== undefined) {
+    const mins = Math.round(seatResult.sunMinutes)
     parts.push(
-      `in the sun for ${Math.round(seatResult.sunMinutes)} of ${Math.round(roadMinutes)} minutes`,
+      mins <= 0
+        ? 'no sun on this trip'
+        : `in the sun for ${mins} of ${Math.round(roadMinutes)} minutes`,
     )
   }
-  if (isBest) parts.push('best seat')
+  if (isGood) parts.push('good seat')
   return parts.join(', ')
+}
+
+function hullPath(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  hasOpenBack: boolean,
+  openX1: number,
+  openX2: number,
+): string {
+  const topR = 20
+  const botR = 12
+  if (!hasOpenBack) {
+    return [
+      `M ${x + topR} ${y}`,
+      `L ${x + w - topR} ${y}`,
+      `Q ${x + w} ${y} ${x + w} ${y + topR}`,
+      `L ${x + w} ${y + h - botR}`,
+      `Q ${x + w} ${y + h} ${x + w - botR} ${y + h}`,
+      `L ${x + botR} ${y + h}`,
+      `Q ${x} ${y + h} ${x} ${y + h - botR}`,
+      `L ${x} ${y + topR}`,
+      `Q ${x} ${y} ${x + topR} ${y}`,
+      'Z',
+    ].join(' ')
+  }
+
+  // Jeepney open back: wall wraps around left, front, right, and stops at the open rear doorway.
+  return [
+    `M ${openX1} ${y + h}`,
+    `L ${x + botR} ${y + h}`,
+    `Q ${x} ${y + h} ${x} ${y + h - botR}`,
+    `L ${x} ${y + topR}`,
+    `Q ${x} ${y} ${x + topR} ${y}`,
+    `L ${x + w - topR} ${y}`,
+    `Q ${x + w} ${y} ${x + w} ${y + topR}`,
+    `L ${x + w} ${y + h - botR}`,
+    `Q ${x + w} ${y + h} ${x + w - botR} ${y + h}`,
+    `L ${openX2} ${y + h}`,
+  ].join(' ')
 }
 
 export function SeatMap({
   vehicleId,
   result,
+  goodSeatIds,
   selectedSeatId,
   onSelectSeat,
 }: SeatMapProps) {
@@ -133,6 +113,14 @@ export function SeatMap({
     }
     return map
   }, [result])
+
+  const goodSet = useMemo(() => {
+    if (goodSeatIds) return new Set(goodSeatIds)
+    if (result && result.seatMatters && result.bestSeatId) {
+      return new Set([result.bestSeatId])
+    }
+    return new Set<string>()
+  }, [goodSeatIds, result])
 
   const firstSelectableSeatId = useMemo(
     () => vehicle.seats.find((seat) => !seat.isDriver)?.id ?? null,
@@ -169,52 +157,115 @@ export function SeatMap({
     seatRefs.current.get(nextSeat.id)?.focus()
   }
 
+  const frontWindow = layout.windows.find((w) => w.face === 'front')
+  const sideAndBackWindows = layout.windows.filter(
+    (w) =>
+      w.face !== 'front' && !(layout.hasOpenBack && w.face === 'back'),
+  )
+
+  const cabinFillPath = hullPath(
+    layout.cabinX,
+    layout.cabinY,
+    layout.cabinWidth,
+    layout.cabinHeight,
+    false,
+    layout.openBackX1,
+    layout.openBackX2,
+  )
+  const cabinStrokePath = hullPath(
+    layout.cabinX,
+    layout.cabinY,
+    layout.cabinWidth,
+    layout.cabinHeight,
+    layout.hasOpenBack,
+    layout.openBackX1,
+    layout.openBackX2,
+  )
+
   return (
-    <section aria-label={`${vehicle.label} seat map`} className="flex flex-col gap-3">
+    <section
+      aria-label={`${vehicle.label} seat map`}
+      className="flex flex-col gap-2.5"
+    >
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-xs font-medium text-muted-foreground">
-          Seat map ({vehicle.label})
+          {vehicle.label}
         </h2>
-        <span className="text-xs text-muted-foreground">
-          Click or use arrow keys
-        </span>
+        <span className="sr-only">Click or use arrow keys to choose a seat</span>
+        {!selectedSeatId && (
+          <span className="text-xs text-muted-foreground">
+            Tap a seat to check it
+          </span>
+        )}
       </div>
 
-      <div className="w-full py-1">
+      <div className="w-full">
         <svg
           role="radiogroup"
           aria-label={`Choose a seat in the ${vehicle.label}`}
           viewBox={`0 0 ${layout.viewWidth} ${layout.viewHeight}`}
-          className="mx-auto block h-auto w-full max-w-[336px] select-none"
+          className="mx-auto block h-auto w-full select-none md:max-w-[266px]"
         >
-          {/* Front direction indicator */}
-          <text
-            x={layout.viewWidth / 2}
-            y={18}
-            textAnchor="middle"
-            fontSize={11}
-            fontWeight={600}
-            letterSpacing="0.08em"
-            fill="var(--muted-foreground)"
-          >
-            FRONT
-          </text>
-
-          {/* Cabin hull */}
-          <rect
-            x={layout.cabinX}
-            y={layout.cabinY}
-            width={layout.cabinWidth}
-            height={layout.cabinHeight}
-            rx={14}
-            ry={14}
-            fill="var(--card)"
+          {/* Bonnet / front contour line */}
+          <path
+            d={`M ${layout.cabinX + 26} ${layout.cabinY - 6} Q ${layout.viewWidth / 2} ${layout.cabinY - 15} ${layout.cabinX + layout.cabinWidth - 26} ${layout.cabinY - 6}`}
+            fill="none"
             stroke="var(--border)"
-            strokeWidth={3}
+            strokeWidth={2}
+            strokeLinecap="round"
           />
 
-          {/* Windows / openings along cabin faces */}
-          {layout.windows.map((win, index) => (
+          {/* Cabin interior fill */}
+          <path d={cabinFillPath} fill="var(--card)" stroke="none" />
+
+          {/* Cabin walls (open at rear for jeepney) */}
+          <path
+            d={cabinStrokePath}
+            fill="none"
+            stroke="var(--border)"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {/* Jeepney open back threshold */}
+          {layout.hasOpenBack && (
+            <g aria-hidden="true">
+              <line
+                x1={layout.openBackX1 + 4}
+                y1={layout.cabinY + layout.cabinHeight}
+                x2={layout.openBackX2 - 4}
+                y2={layout.cabinY + layout.cabinHeight}
+                stroke="var(--muted-foreground)"
+                strokeWidth={1.5}
+                strokeDasharray="4 4"
+              />
+              <line
+                x1={layout.openBackX1 + 10}
+                y1={layout.cabinY + layout.cabinHeight + 6}
+                x2={layout.openBackX2 - 10}
+                y2={layout.cabinY + layout.cabinHeight + 6}
+                stroke="var(--border)"
+                strokeWidth={2}
+                strokeLinecap="round"
+              />
+            </g>
+          )}
+
+          {/* Windscreen at the front */}
+          {frontWindow && (
+            <path
+              d={`M ${frontWindow.x1} ${layout.cabinY + 8} Q ${layout.viewWidth / 2} ${layout.cabinY - 2} ${frontWindow.x2} ${layout.cabinY + 8}`}
+              fill="none"
+              stroke="var(--foreground)"
+              strokeWidth={4.5}
+              strokeLinecap="round"
+              opacity={0.42}
+            />
+          )}
+
+          {/* Side and rear windows */}
+          {sideAndBackWindows.map((win, index) => (
             <line
               key={`${win.face}-${index}`}
               x1={win.x1}
@@ -222,28 +273,62 @@ export function SeatMap({
               x2={win.x2}
               y2={win.y2}
               stroke="var(--foreground)"
-              strokeWidth={5}
+              strokeWidth={4}
               strokeLinecap="round"
-              opacity={0.35}
+              opacity={0.32}
             />
           ))}
+
+          {/* Right-side boarding / sliding door for bus and van */}
+          {layout.door && (
+            <g aria-hidden="true">
+              <line
+                x1={layout.door.x}
+                y1={layout.door.y1}
+                x2={layout.door.x}
+                y2={layout.door.y2}
+                stroke="var(--card)"
+                strokeWidth={5}
+              />
+              <line
+                x1={layout.door.x + 3}
+                y1={layout.door.y1 + 2}
+                x2={layout.door.x + 3}
+                y2={layout.door.y2 - 2}
+                stroke="var(--foreground)"
+                strokeWidth={2}
+                strokeLinecap="round"
+                opacity={0.65}
+              />
+              <path
+                d={`M ${layout.door.x + 3} ${layout.door.y1 + 2} L ${layout.door.x - 2} ${layout.door.y1 + 2} M ${layout.door.x + 3} ${layout.door.y2 - 2} L ${layout.door.x - 2} ${layout.door.y2 - 2}`}
+                stroke="var(--foreground)"
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                opacity={0.55}
+              />
+            </g>
+          )}
 
           {/* Seats */}
           {layout.seats.map((box) => {
             const { seat } = box
             const isDriver = Boolean(seat.isDriver)
             const seatResult = resultBySeatId.get(seat.id)
-            const isBest = Boolean(
-              !isDriver &&
-                result &&
-                result.seatMatters &&
-                result.bestSeatId === seat.id,
-            )
+            const isGood = !isDriver && goodSet.has(seat.id)
             const isSelected = !isDriver && selectedSeatId === seat.id
             const isTabStop = !isDriver && tabStopSeatId === seat.id
 
+            const facing = ((seat.facing % 360) + 360) % 360
+            const isSideways =
+              (facing >= 45 && facing < 135) || (facing >= 225 && facing < 315)
+            const pathW = isSideways ? box.height : box.width
+            const pathH = isSideways ? box.width : box.height
+            const dPath = seatShapePath(pathW, pathH)
+            const backrestY = pathH / 2 - 4
+
             if (isDriver) {
-              const wheelR = Math.min(box.width, box.height) * 0.22
+              const wheelR = Math.min(box.width, box.height) * 0.27
               return (
                 <g
                   key={seat.id}
@@ -251,53 +336,46 @@ export function SeatMap({
                   aria-label={getSeatAriaLabel(seat, undefined, undefined, false)}
                 >
                   <title>{`${seat.label} (driver)`}</title>
-                  <rect
-                    x={box.x}
-                    y={box.y}
-                    width={box.width}
-                    height={box.height}
-                    rx={7}
-                    ry={7}
-                    fill="var(--muted)"
-                    stroke="var(--border)"
-                    strokeWidth={1.5}
-                    strokeDasharray="4 3"
-                  />
-                  {/* Steering wheel icon */}
+                  <g transform={`translate(${box.cx}, ${box.cy}) rotate(${facing})`}>
+                    <path
+                      d={dPath}
+                      fill="var(--muted)"
+                      stroke="var(--seat-outline)"
+                      strokeWidth={1.25}
+                      strokeDasharray="3 3"
+                    />
+                  </g>
+                  {/* Steering wheel alone */}
                   <circle
                     cx={box.cx}
-                    cy={box.cy - 2}
+                    cy={box.cy}
                     r={wheelR}
                     fill="none"
                     stroke="var(--muted-foreground)"
-                    strokeWidth={1.75}
+                    strokeWidth={2}
+                  />
+                  <circle
+                    cx={box.cx}
+                    cy={box.cy}
+                    r={2.2}
+                    fill="var(--muted-foreground)"
                   />
                   <line
                     x1={box.cx - wheelR}
-                    y1={box.cy - 2}
+                    y1={box.cy}
                     x2={box.cx + wheelR}
-                    y2={box.cy - 2}
+                    y2={box.cy}
                     stroke="var(--muted-foreground)"
-                    strokeWidth={1.5}
+                    strokeWidth={1.6}
                   />
                   <line
                     x1={box.cx}
-                    y1={box.cy - 2}
+                    y1={box.cy}
                     x2={box.cx}
-                    y2={box.cy - 2 + wheelR}
+                    y2={box.cy + wheelR}
                     stroke="var(--muted-foreground)"
-                    strokeWidth={1.5}
+                    strokeWidth={1.6}
                   />
-                  <text
-                    x={box.cx}
-                    y={box.y + box.height - 5}
-                    textAnchor="middle"
-                    fontSize={8.5}
-                    fontWeight={600}
-                    fill="var(--muted-foreground)"
-                  >
-                    DRV
-                  </text>
                 </g>
               )
             }
@@ -312,10 +390,10 @@ export function SeatMap({
               ? `var(--exposure-${step}-fg)`
               : 'var(--foreground)'
 
-            const sunMinutesLabel =
+            const labelText =
               result && seatResult
-                ? `${Math.round(seatResult.sunMinutes)}m`
-                : null
+                ? String(Math.round(seatResult.sunMinutes))
+                : seat.id
 
             return (
               <g
@@ -334,7 +412,7 @@ export function SeatMap({
                   seat,
                   seatResult,
                   result?.roadMinutes,
-                  isBest,
+                  isGood,
                 )}
                 className="group cursor-pointer outline-none"
                 onClick={() => onSelectSeat(seat.id)}
@@ -345,83 +423,88 @@ export function SeatMap({
                     seat,
                     seatResult,
                     result?.roadMinutes,
-                    isBest,
+                    isGood,
                   )}
                 </title>
 
-                {/* Visible focus ring */}
+                {/* Expanded transparent hit area so phone targets stay >= 44 px */}
                 <rect
-                  x={box.x - 4}
-                  y={box.y - 4}
-                  width={box.width + 8}
-                  height={box.height + 8}
-                  rx={10}
-                  ry={10}
+                  x={box.cx - box.hitWidth / 2}
+                  y={box.cy - box.hitHeight / 2}
+                  width={box.hitWidth}
+                  height={box.hitHeight}
+                  fill="transparent"
+                />
+
+                {/* Visible keyboard focus ring */}
+                <rect
+                  x={box.cx - box.width / 2 - 3.5}
+                  y={box.cy - box.height / 2 - 3.5}
+                  width={box.width + 7}
+                  height={box.height + 7}
+                  rx={9}
+                  ry={9}
                   fill="none"
                   stroke="var(--ring)"
                   strokeWidth={2.5}
                   className="opacity-0 group-focus-visible:opacity-100"
                 />
 
-                {/* Seat shape */}
-                <rect
-                  x={box.x}
-                  y={box.y}
-                  width={box.width}
-                  height={box.height}
-                  rx={7}
-                  ry={7}
-                  fill={fillColor}
-                  stroke={isSelected ? 'var(--foreground)' : 'var(--border)'}
-                  strokeWidth={isSelected ? 3 : 1.25}
-                />
+                {/* Seat silhouette facing the right direction */}
+                <g transform={`translate(${box.cx}, ${box.cy}) rotate(${facing})`}>
+                  <path
+                    d={dPath}
+                    fill={fillColor}
+                    stroke={
+                      isSelected ? 'var(--foreground)' : 'var(--seat-outline)'
+                    }
+                    strokeWidth={isSelected ? 2.75 : 1.35}
+                    className="seat-fill-transition"
+                  />
+                  {/* Curved backrest contour */}
+                  <line
+                    x1={-(pathW / 2 - 6)}
+                    y1={backrestY}
+                    x2={pathW / 2 - 6}
+                    y2={backrestY}
+                    stroke={textColor}
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                    opacity={0.35}
+                  />
+                </g>
 
-                {renderBackrest(box, textColor)}
-
-                {/* Seat ID and sun minutes */}
+                {/* Upright plain minute number (or seat id before planning) */}
                 <text
                   x={box.cx}
-                  y={sunMinutesLabel ? box.cy - 2 : box.cy + 4}
+                  y={box.cy + 4}
                   textAnchor="middle"
-                  fontSize={10.5}
+                  fontSize={result ? 12 : 10.5}
                   fontWeight={700}
                   fill={textColor}
                 >
-                  {seat.id}
+                  {labelText}
                 </text>
 
-                {sunMinutesLabel && (
-                  <text
-                    x={box.cx}
-                    y={box.cy + 10}
-                    textAnchor="middle"
-                    fontSize={9.5}
-                    fontWeight={600}
-                    fill={textColor}
-                  >
-                    {sunMinutesLabel}
-                  </text>
-                )}
-
-                {/* Best seat icon badge (checkmark inside solid circle) */}
-                {isBest && (
+                {/* Good seat badge (every good seat is marked) */}
+                {isGood && (
                   <g
-                    transform={`translate(${box.x + box.width - 7}, ${box.y + 7})`}
+                    transform={`translate(${box.cx + box.width / 2 - 4}, ${box.cy - box.height / 2 + 4})`}
                     aria-hidden="true"
                   >
                     <circle
                       cx={0}
                       cy={0}
-                      r={7}
+                      r={6}
                       fill="var(--foreground)"
-                      stroke="var(--background)"
+                      stroke="var(--card)"
                       strokeWidth={1.5}
                     />
                     <path
-                      d="M-3 0.2 L-0.8 2.4 L3.2 -2.2"
+                      d="M-2.6 0.2 L-0.7 2.1 L2.7 -1.9"
                       fill="none"
-                      stroke="var(--background)"
-                      strokeWidth={1.8}
+                      stroke="var(--card)"
+                      strokeWidth={1.7}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -435,49 +518,49 @@ export function SeatMap({
 
       {/* Legend */}
       <div className="flex flex-col gap-2 text-xs text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <span className="shrink-0 font-medium text-foreground">Shade</span>
-          <div
-            className="grid flex-1 grid-cols-5 gap-1"
-            role="img"
-            aria-label="5-step scale from shade (blue-teal) to sun (amber)"
-          >
-            {EXPOSURE_STEPS.map((step) => (
-              <span
-                key={step}
-                className="h-3 rounded-xs border border-border"
-                style={{ backgroundColor: `var(--exposure-${step})` }}
-              />
-            ))}
-          </div>
-          <span className="shrink-0 font-medium text-foreground">Sun</span>
+        <div className="flex items-center justify-between">
+          <span className="font-medium text-foreground">Minutes in the sun</span>
+          <span>Shade to sun</span>
+        </div>
+        <div
+          className="grid grid-cols-5 gap-1"
+          role="img"
+          aria-label="5-step scale from shade (teal) through pale yellow to sun (amber)"
+        >
+          {EXPOSURE_STEPS.map((step) => (
+            <span
+              key={step}
+              className="h-3 rounded-xs border border-[var(--seat-outline)]"
+              style={{ backgroundColor: `var(--exposure-${step})` }}
+            />
+          ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <span className="inline-flex items-center gap-1.5">
             <svg
-              width={14}
-              height={14}
-              viewBox="-8 -8 16 16"
+              width={13}
+              height={13}
+              viewBox="-7 -7 14 14"
               aria-hidden="true"
               className="shrink-0"
             >
-              <circle cx={0} cy={0} r={7} fill="var(--foreground)" />
+              <circle cx={0} cy={0} r={6} fill="var(--foreground)" />
               <path
-                d="M-3 0.2 L-0.8 2.4 L3.2 -2.2"
+                d="M-2.6 0.2 L-0.7 2.1 L2.7 -1.9"
                 fill="none"
-                stroke="var(--background)"
-                strokeWidth={1.8}
+                stroke="var(--card)"
+                strokeWidth={1.7}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             </svg>
-            <span>Best seat</span>
+            <span>Good seat</span>
           </span>
 
           <span className="inline-flex items-center gap-1.5">
             <span
-              className="inline-block size-3.5 rounded-xs border border-dashed border-border bg-muted"
+              className="inline-block size-3.5 rounded-xs border border-dashed border-[var(--seat-outline)] bg-muted"
               aria-hidden="true"
             />
             <span>Driver</span>

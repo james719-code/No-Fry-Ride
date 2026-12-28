@@ -14,9 +14,16 @@ interface DraftValue {
   time: string
 }
 
+function isBrowserOutsidePhTimeZone(): boolean {
+  if (typeof window === 'undefined') return false
+  // Philippine Standard Time is always UTC+8 -> getTimezoneOffset() === -480.
+  return new Date().getTimezoneOffset() !== -480
+}
+
 export function DeparturePicker({ departMs, onChange }: DeparturePickerProps) {
   const derived = utcMsToPhDateTime(departMs)
   const [draft, setDraft] = useState<DraftValue | null>(null)
+  const [showPhNote] = useState<boolean>(() => isBrowserOutsidePhTimeZone())
 
   const activeDraft =
     draft && draft.baseDepartMs === departMs ? draft : null
@@ -44,17 +51,17 @@ export function DeparturePicker({ departMs, onChange }: DeparturePickerProps) {
   }
 
   return (
-    <section aria-label="Departure time" className="flex flex-col gap-1.5">
+    <section aria-label="Departure time" className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
         <Label
           htmlFor="trip-depart-date"
           className="text-xs font-medium text-muted-foreground"
         >
-          Departure
+          Leaving
         </Label>
-        <span className="text-xs text-muted-foreground">
-          Philippine time (UTC+8)
-        </span>
+        {showPhNote && (
+          <span className="text-xs text-muted-foreground">Philippine time</span>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Input

@@ -8,12 +8,10 @@ import {
 } from 'react'
 import { ArrowUpDown, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import type { Place } from '@/core/api'
 import { searchPlaces } from '@/services/places'
 
-interface PlaceComboboxProps {
+interface PlaceRowProps {
   id: string
   label: string
   placeholder: string
@@ -22,9 +20,10 @@ interface PlaceComboboxProps {
   placesError?: boolean
   value: Place | null
   onChange: (place: Place | null) => void
+  className?: string
 }
 
-function PlaceCombobox({
+function PlaceRow({
   id,
   label,
   placeholder,
@@ -33,7 +32,8 @@ function PlaceCombobox({
   placesError = false,
   value,
   onChange,
-}: PlaceComboboxProps) {
+  className = '',
+}: PlaceRowProps) {
   const listboxId = useId()
   const [draftQuery, setDraftQuery] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
@@ -141,75 +141,80 @@ function PlaceCombobox({
       : undefined
 
   return (
-    <div className="relative flex flex-col gap-1.5">
-      <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+    <div className={`relative flex min-h-11 items-center ${className}`}>
+      <label
+        htmlFor={id}
+        className="w-12 shrink-0 pl-3 text-xs font-medium text-muted-foreground select-none"
+      >
         {label}
-      </Label>
-      <div className="relative">
-        <Input
-          ref={inputRef}
-          id={id}
-          type="text"
-          role="combobox"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={placeholder}
-          value={query}
-          aria-expanded={open}
-          aria-controls={listboxId}
-          aria-autocomplete="list"
-          aria-activedescendant={activeOptionId}
-          className="h-11 bg-card pr-11 text-base text-foreground placeholder:text-muted-foreground md:text-sm"
-          onFocus={() => {
+      </label>
+      <input
+        ref={inputRef}
+        id={id}
+        type="text"
+        role="combobox"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={placeholder}
+        value={query}
+        aria-expanded={open}
+        aria-controls={listboxId}
+        aria-autocomplete="list"
+        aria-activedescendant={activeOptionId}
+        className="h-11 min-w-0 flex-1 bg-transparent pr-10 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:text-sm"
+        onFocus={() => {
+          setOpen(true)
+          setActiveIndex(0)
+        }}
+        onBlur={() => {
+          setOpen(false)
+          setActiveIndex(0)
+          if (
+            draftQuery !== null &&
+            draftQuery.trim() === '' &&
+            value !== null
+          ) {
+            onChange(null)
+          }
+          setDraftQuery(null)
+        }}
+        onChange={(event) => {
+          const next = event.target.value
+          setDraftQuery(next)
+          setOpen(true)
+          setActiveIndex(0)
+          if (next.trim() === '' && value !== null) {
+            onChange(null)
+          }
+        }}
+        onKeyDown={handleKeyDown}
+      />
+      {query.length > 0 && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={`Clear ${label}`}
+          className="absolute top-0 right-0 size-11 text-muted-foreground hover:bg-transparent hover:text-foreground"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            setDraftQuery('')
+            onChange(null)
             setOpen(true)
             setActiveIndex(0)
+            inputRef.current?.focus()
           }}
-          onBlur={() => {
-            setOpen(false)
-            setActiveIndex(0)
-            if (draftQuery !== null && draftQuery.trim() === '' && value !== null) {
-              onChange(null)
-            }
-            setDraftQuery(null)
-          }}
-          onChange={(event) => {
-            const next = event.target.value
-            setDraftQuery(next)
-            setOpen(true)
-            setActiveIndex(0)
-            if (next.trim() === '' && value !== null) {
-              onChange(null)
-            }
-          }}
-          onKeyDown={handleKeyDown}
-        />
-        {query.length > 0 && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`Clear ${label}`}
-            className="absolute top-0 right-0 size-11 text-muted-foreground hover:bg-transparent hover:text-foreground"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              setDraftQuery('')
-              onChange(null)
-              setOpen(true)
-              setActiveIndex(0)
-              inputRef.current?.focus()
-            }}
-          >
-            <X className="size-4" aria-hidden="true" />
-          </Button>
-        )}
-      </div>
+        >
+          <X className="size-4" aria-hidden="true" />
+        </Button>
+      )}
 
       {open && (
         <div
           id={listboxId}
           role="listbox"
           aria-label={`${label} suggestions`}
-          className="absolute top-full right-0 left-0 z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-sm"
+          className="absolute top-full right-[-44px] left-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-sm"
         >
           {placesLoading && places.length === 0 ? (
             <div className="px-3 py-3 text-sm text-muted-foreground">
@@ -243,7 +248,7 @@ function PlaceCombobox({
                   role="option"
                   tabIndex={-1}
                   aria-selected={isSelected}
-                  className={`flex min-h-11 w-full flex-col items-start justify-center rounded-md px-3 py-2 text-left transition-colors ${
+                  className={`flex min-h-11 w-full flex-col items-start justify-center rounded-md px-3 py-2 text-left ${
                     isActive
                       ? 'bg-accent text-accent-foreground'
                       : 'text-popover-foreground hover:bg-accent'
@@ -294,10 +299,10 @@ export function PlaceSearch({
   return (
     <section
       aria-label="Trip places"
-      className="grid grid-cols-[1fr_auto] items-end gap-2"
+      className="grid grid-cols-[1fr_44px] rounded-lg border border-border bg-card"
     >
-      <div className="flex flex-col gap-3">
-        <PlaceCombobox
+      <div className="min-w-0">
+        <PlaceRow
           id="trip-from"
           label="From"
           placeholder="Starting place in Bicol"
@@ -306,8 +311,9 @@ export function PlaceSearch({
           placesError={placesError}
           value={from}
           onChange={onFromChange}
+          className="border-b border-border"
         />
-        <PlaceCombobox
+        <PlaceRow
           id="trip-to"
           label="To"
           placeholder="Destination in Bicol"
@@ -318,16 +324,16 @@ export function PlaceSearch({
           onChange={onToChange}
         />
       </div>
-      <div className="flex h-full items-center pt-5">
+      <div className="flex items-stretch border-l border-border">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label="Swap From and To"
           title="Swap From and To"
           onClick={onSwap}
           disabled={!from && !to}
-          className="size-11 bg-card"
+          className="h-full w-11 rounded-none rounded-r-lg text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <ArrowUpDown className="size-4" aria-hidden="true" />
         </Button>

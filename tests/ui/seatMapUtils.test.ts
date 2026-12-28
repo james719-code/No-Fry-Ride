@@ -3,29 +3,9 @@ import {
   computeVehicleLayout,
   exposureStep,
   findNextSeat,
+  seatShapePath,
 } from '../../src/components/seatMapUtils'
-import type { Vehicle } from '../../src/core/types'
-
-const SAMPLE_CAR: Vehicle = {
-  id: 'car',
-  label: 'Car',
-  width: 1.8,
-  length: 3.0,
-  height: 1.4,
-  openings: [
-    { face: 'front', from: -0.7, to: 0.7, bottom: 0.6, top: 1.25 },
-    { face: 'left', from: -1.0, to: 0.9, bottom: 0.6, top: 1.25 },
-    { face: 'right', from: -1.0, to: 0.9, bottom: 0.6, top: 1.25 },
-    { face: 'back', from: -0.6, to: 0.6, bottom: 0.7, top: 1.25 },
-  ],
-  seats: [
-    { id: 'D', label: 'Driver', x: -0.45, y: 0.5, facing: 0, isDriver: true },
-    { id: '1B', label: 'Front passenger', x: 0.45, y: 0.5, facing: 0 },
-    { id: '2A', label: 'Back left', x: -0.45, y: -0.6, facing: 0 },
-    { id: '2B', label: 'Back middle', x: 0, y: -0.6, facing: 0 },
-    { id: '2C', label: 'Back right', x: 0.45, y: -0.6, facing: 0 },
-  ],
-}
+import { VEHICLES } from '../../src/core/vehicles'
 
 describe('exposureStep', () => {
   it('maps sun ratio across the 5-step shade-to-sun scale', () => {
@@ -41,29 +21,59 @@ describe('exposureStep', () => {
 
 describe('findNextSeat', () => {
   it('moves in 2D vehicle coordinates and skips the driver seat', () => {
-    // From back-right (2C), up goes to front-passenger (1B)
-    expect(findNextSeat(SAMPLE_CAR.seats, '2C', 'up')?.id).toBe('1B')
-    // From front-passenger (1B), left cannot select the driver seat (D)
-    expect(findNextSeat(SAMPLE_CAR.seats, '1B', 'left')?.id).toBe('2B')
-    // Back row left/right navigation
-    expect(findNextSeat(SAMPLE_CAR.seats, '2A', 'right')?.id).toBe('2B')
-    expect(findNextSeat(SAMPLE_CAR.seats, '2B', 'right')?.id).toBe('2C')
-    expect(findNextSeat(SAMPLE_CAR.seats, '2C', 'left')?.id).toBe('2B')
-    // From back-left (2A), pressing up skips driver D and reaches front passenger 1B
-    expect(findNextSeat(SAMPLE_CAR.seats, '2A', 'up')?.id).toBe('1B')
-    // Nothing further right from 2C
-    expect(findNextSeat(SAMPLE_CAR.seats, '2C', 'right')).toBeNull()
+    const car = VEHICLES.car
+    expect(findNextSeat(car.seats, '2C', 'up')?.id).toBe('1B')
+    // From front-passenger (1B), left cannot select driver (1A)
+    expect(findNextSeat(car.seats, '1B', 'left')?.id).toBe('2B')
+    expect(findNextSeat(car.seats, '2A', 'right')?.id).toBe('2B')
+    expect(findNextSeat(car.seats, '2B', 'right')?.id).toBe('2C')
+    expect(findNextSeat(car.seats, '2C', 'left')?.id).toBe('2B')
+    expect(findNextSeat(car.seats, '2A', 'up')?.id).toBe('1B')
+    expect(findNextSeat(car.seats, '2C', 'right')).toBeNull()
   })
 })
 
 describe('computeVehicleLayout', () => {
-  it('places front (+y) at top and right (+x) at right, and maps all openings', () => {
-    const layout = computeVehicleLayout(SAMPLE_CAR)
+  it('places front (+y) at top and right (+x) at right, and keeps car compact (~260px)', () => {
+    const layout = computeVehicleLayout(VEHICLES.car)
     const frontRight = layout.seats.find((s) => s.seat.id === '1B')!
     const backLeft = layout.seats.find((s) => s.seat.id === '2A')!
 
-    expect(frontRight.cy).toBeLessThan(backLeft.cy) // front is closer to top
-    expect(frontRight.cx).toBeGreaterThan(backLeft.cx) // right is further right
-    expect(layout.windows).toHaveLength(SAMPLE_CAR.openings.length)
+    expect(frontRight.cy).toBeLessThan(backLeft.cy)
+    expect(frontRight.cx).toBeGreaterThan(backLeft.cx)
+    expect(layout.windows).toHaveLength(VEHICLES.car.openings.length)
+    expect(layout.viewHeight).toBeGreaterThanOrEqual(230)
+    expect(layout.viewHeight).toBeLessThanOrEqual(280)
+    expect(layout.door).toBeNull()
+    expect(layout.hasOpenBack).toBe(false)
+  })
+
+  it('squeezes bus rows to fit around ~520-560 viewBox height with a right-side door', () => {
+    const layout = computeVehicleLayout(VEHICLES.bus)
+    expect(layout.viewHeight).toBeGreaterThanOrEqual(480)
+    expect(layout.viewHeight).toBeLessThanOrEqual(570)
+    expect(layout.door).not.toBeNull()
+    expect(layout.door!.x).toBe(layout.cabinX + layout.cabinWidth)
+
+    const row1 = layout.seats.find((s) => s.seat.id === '1A')!
+    const row2 = layout.seats.find((s) => s.seat.id === '2A')!
+    const visualGap = row2.cy - row1.cy - row1.height
+    expect(visualGap).toBeGreaterThanOrEqual(5)
+    expect(visualGap).toBeLessThanOrEqual(11)
+  })
+
+  it('marks jeepney with an open back and van with a right-side door', () => {
+    const jeep = computeVehicleLayout(VEHICLES.jeepney)
+    expect(jeep.hasOpenBack).toBe(true)
+
+    const van = computeVehicleLayout(VEHICLES.van)
+    expect(van.door).not.toBeNull()
+    expect(van.hasOpenBack).toBe(false)
+  })
+
+  it('generates a closed seat silhouette path', () => {
+    const d = seatShapePath(40, 34)
+    expect(d.startsWith('M ')).toBe(true)
+    expect(d.endsWith('Z')).toBe(true)
   })
 })

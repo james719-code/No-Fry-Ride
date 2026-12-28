@@ -33,3 +33,4 @@ public/map
 test-results
 playwright-report
 .wrangler
+.vite

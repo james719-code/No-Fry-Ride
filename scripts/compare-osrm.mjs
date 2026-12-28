@@ -98,7 +98,7 @@ async function fetchOsrm(from, to, cache, state) {
   const url = `${OSRM_BASE}/${from[0]},${from[1]};${to[0]},${to[1]}?overview=false`
   state.lastFetchMs = Date.now()
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'no-fry-ride-compare/1.0' },
+    headers: { 'User-Agent': 'route-shade-map-build/1.0' },
   })
   if (!res.ok) {
     throw new Error(`OSRM HTTP ${res.status}`)
