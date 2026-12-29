@@ -691,7 +691,7 @@ export function MapView({
           Your trip verdict and seat map still work normally.
         </p>
         <p className="absolute right-3 bottom-2 text-[11px] text-muted-foreground">
-          {MAP_ATTRIBUTION}
+          {MAP_ATTRIBUTION.replace(/<[^>]+>/g, '')}
         </p>
       </div>
     )

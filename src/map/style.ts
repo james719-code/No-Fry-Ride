@@ -20,7 +20,7 @@ export interface BuildStyleOptions {
 }
 
 export const MAP_ATTRIBUTION =
-  '© OpenStreetMap contributors · Protomaps · Terrain: Copernicus WorldDEM-30 © DLR e.V. and Airbus, USGS, NOAA (Mapzen)'
+  '© OpenStreetMap contributors · Protomaps · Terrain: <a href="/#credits">Copernicus WorldDEM-30 © DLR e.V. and Airbus</a>, USGS, NOAA (Mapzen)'
 
 export const PLACES_BARANGAY_LAYER_ID = 'places-barangay'
 export const PLACES_TOWN_LAYER_ID = 'places-town'

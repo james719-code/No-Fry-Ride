@@ -35,12 +35,49 @@ No-Fry Ride tells a passenger travelling in the Bicol Region which seat in a car
 - Road slopes come from heights 30 m apart that include trees and roofs, so they are estimates, roughest on forest roads. They are capped at 18%.
 - Mountain shade uses heights averaged over about 150 m. It covers land more than 500 m away; banks and small hills right beside the road are not counted.
 
+## Contact and corrections
+
+No-Fry Ride is made and maintained by **James Ryan Gallego**.
+
+- Email: [gallegojamesryan719@gmail.com](mailto:gallegojamesryan719@gmail.com)
+- GitHub: [james719-code](https://github.com/james719-code)
+- LinkedIn: [James Ryan Gallego](https://ph.linkedin.com/in/james-ryan-gallego-27a337329)
+
+Get in touch if something is wrong, needs changing, or should be credited differently or taken down. To help fix it quickly, please include:
+
+- **Wrong seat, route or time:** the start, destination, date, departure time, vehicle and seat, plus what happened on the real trip.
+- **Bus company details:** the route and the correct company name.
+- **Credit or removal requests:** what it concerns and where it appears.
+- **A bug:** your device and browser, and a screenshot if you can.
+
+Mistakes in the roads or place names themselves are best fixed at [OpenStreetMap](https://www.openstreetmap.org/fixthemap). They reach this app the next time its map data is rebuilt.
+
+## Please note
+
+- **For public, personal use only.** The app is free for passengers planning their own trips. It is not for business or commercial use.
+- **Estimates only.** Seat advice, sun times, routes and travel times can be wrong, and come with no guarantee. Do not rely on them for safety, health or medical decisions, or for catching a connection.
+- **Not for driving.** This is for passengers choosing a seat, not for navigation. Follow the driver, road signs and official advisories.
+- **Independent project.** It is not affiliated with, sponsored by or endorsed by any bus company, transport operator, government office, or data provider, including the European Union, ESA, DLR and Airbus. Company names, including Florencia, MRR, JC Liner and A Team, only identify who runs a route and belong to their owners. Routes and operators may change.
+- **Privacy.** There are no accounts, ads or tracking in the app. Trips are worked out in your browser. Links that open a ready-made trip carry the place names in the page address, so the company hosting the site can see those, along with ordinary visit logs.
+
+## Copyright and licences
+
+Copyright © 2026 James Ryan Gallego. The project's own code and artwork have no open licence, so please ask before copying or reusing them. Business or commercial use is not permitted.
+
+This does not cover other people's work, which keeps its own terms:
+
+- **Map data:** the road, place and map files built from OpenStreetMap are available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Anyone sharing them must keep the credit and that licence.
+- **Terrain, town and boundary data:** see the credits below.
+- **Software libraries and fonts:** MIT, ISC, BSD, Apache 2.0 and SIL Open Font License, as stated in each package.
+
 ## Data credits
 
-- Map features, roads, and place names: OpenStreetMap contributors, under the Open Database License (ODbL).
+- Map features, roads, and place names: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License (ODbL).
+- Town and city locations: [GeoNames](https://www.geonames.org/about.html), under CC BY 4.0.
+- Town codes and 2024 census populations: [Philippine Statistics Authority](https://psa.gov.ph/).
 - Vector map tiles: Protomaps.
-- Terrain elevation: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme accept no liability for its use.
-- Terrain around the region: USGS and NOAA, via Mapzen.
+- Terrain elevation: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. Anyone passing on the terrain files in `public/map` must follow the same [licence](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf), including these notices.
+- Terrain around the region: SRTM and GMTED2010 courtesy of the U.S. Geological Survey, and ETOPO1 courtesy of NOAA, via [Mapzen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - Bicol provincial boundaries: geoBoundaries.
 
 ## Checks
@@ -50,4 +87,7 @@ npm test
 npm run typecheck
 npm run lint
 npm run build
+npm run e2e
 ```
+
+`npm run e2e` runs the browser tests in Microsoft Edge and needs the map data built first.
