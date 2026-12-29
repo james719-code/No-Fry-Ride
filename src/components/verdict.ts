@@ -246,7 +246,7 @@ export function seatAdvice(
   const backCutY = minY + spanY / 3
 
   let side: AdviceSide = null
-  let generalHeadline = capitalizeFirst(bestEntry.seat.label)
+  let generalHeadline = `Best: ${lowercaseFirst(bestEntry.seat.label)}.`
 
   if (leftEntries.length > 0 && rightEntries.length > 0) {
     const leftAvg = average(leftEntries.map((e) => e.result.weightedMinutes))

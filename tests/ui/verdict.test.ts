@@ -163,7 +163,7 @@ describe('seatAdvice', () => {
     // Front avg (1B=18) vs back avg (20,8,20 => 16): diff 2 < 5
     const advice = seatAdvice(result, car)
     expect(advice.side).toBeNull()
-    expect(advice.headline).toBe('Back row, middle')
+    expect(advice.headline).toBe('Best: back row, middle.')
     expect(advice.detail).toBe('About 10 of 100 min in the sun.')
   })
 

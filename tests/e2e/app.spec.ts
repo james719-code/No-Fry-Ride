@@ -1,0 +1,75 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/** Records errors and any request that leaves our own site. */
+function watch(page: Page) {
+  const outside: string[] = []
+  const errors: string[] = []
+  page.on('request', (r) => {
+    const url = new URL(r.url())
+    if (url.protocol.startsWith('http') && url.host !== 'localhost:5290') outside.push(r.url())
+  })
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  return { outside, errors }
+}
+
+const verdict = (page: Page) => page.getByRole('status', { name: 'Trip verdict' })
+const follow = (page: Page) => page.getByRole('button', { name: 'Follow vehicle' })
+
+test('landing page leads to a planned trip without contacting other sites', async ({ page }) => {
+  const seen = watch(page)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Sit on the shady side.' })).toBeVisible()
+  await page.getByRole('link', { name: /Naga City.*Legazpi City/ }).click()
+  await expect(page).toHaveURL(/\/plan\//)
+  await expect(verdict(page)).toContainText(/Sit|Best:|Sunny|Any seat|No sun/)
+  await expect(follow(page)).toBeEnabled({ timeout: 20_000 })
+  await page.waitForTimeout(2000)
+  expect(seen.outside).toEqual([])
+  expect(seen.errors).toEqual([])
+})
+
+test('searching, choosing a seat and playing the trip', async ({ page }) => {
+  const seen = watch(page)
+  await page.goto('/plan/')
+  const boxes = page.getByRole('combobox')
+  await boxes.nth(0).fill('daraga')
+  await page.keyboard.press('Enter')
+  await boxes.nth(1).fill('tabaco')
+  await page.keyboard.press('Enter')
+  await expect(verdict(page)).toBeVisible()
+  await expect(follow(page)).toBeEnabled({ timeout: 20_000 })
+
+  const slider = page.getByRole('slider')
+  const before = Number(await slider.inputValue())
+  const max = Number(await slider.getAttribute('max'))
+  await page.getByRole('button', { name: /^Play/ }).click()
+  await page.waitForTimeout(4000)
+  const after = Number(await slider.inputValue())
+  expect((after - before) / max).toBeGreaterThan(0.08)
+  expect((after - before) / max).toBeLessThan(0.3)
+  expect(seen.errors).toEqual([])
+})
+
+for (const vehicle of ['car', 'van', 'jeepney', 'bus']) {
+  test(`${vehicle} trip on a phone fits the screen`, async ({ page }) => {
+    const seen = watch(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto(`/plan/?from=Legazpi%20City&to=Sorsogon%20City&vehicle=${vehicle}`)
+    await expect(verdict(page)).toBeVisible()
+    await expect(follow(page)).toBeEnabled({ timeout: 20_000 })
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+    await page.waitForTimeout(1500)
+    await page.screenshot({ path: `test-results/phone-${vehicle}.png` })
+    expect(seen.errors).toEqual([])
+  })
+}
+
+test('missing road data gives a clear message', async ({ page }) => {
+  await page.route('**/map/roads.bin', (r) => r.fulfill({ status: 404 }))
+  await page.goto('/plan/?from=Naga%20City&to=Goa&vehicle=car')
+  await expect(page.getByText('The road map did not load.')).toBeVisible()
+})
