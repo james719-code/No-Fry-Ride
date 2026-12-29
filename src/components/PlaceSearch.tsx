@@ -161,7 +161,7 @@ function PlaceRow({
         aria-controls={listboxId}
         aria-autocomplete="list"
         aria-activedescendant={activeOptionId}
-        className="h-11 min-w-0 flex-1 bg-transparent pr-10 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:text-sm"
+        className="h-11 min-w-0 flex-1 bg-transparent pr-10 text-base text-foreground outline-none placeholder:text-muted-foreground placeholder-shown:pr-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:pointer-fine:text-sm"
         onFocus={() => {
           setOpen(true)
           setActiveIndex(0)

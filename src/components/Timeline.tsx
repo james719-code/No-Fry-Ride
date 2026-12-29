@@ -177,7 +177,7 @@ export function Timeline({ plan, seatId, playback }: TimelineProps) {
     <section
       aria-label="Trip playback timeline"
       onKeyDown={handleKeyDown}
-      className="pointer-events-auto flex w-full max-w-[640px] items-center gap-2 rounded-lg border border-border bg-card p-1 pr-2.5 text-card-foreground shadow-sm md:gap-3 md:px-3 md:py-2"
+      className="pointer-events-auto flex w-full max-w-[640px] items-center gap-2 rounded-lg border border-border bg-card p-1.5 pr-3 text-card-foreground shadow-sm md:gap-3 md:px-3 md:py-2"
     >
       <button
         type="button"
@@ -193,10 +193,10 @@ export function Timeline({ plan, seatId, playback }: TimelineProps) {
         )}
       </button>
 
-      {/* Slim single row on phones (<768px): slider + time/status on one line; roomier stacked bar on desktop */}
-      <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-col md:items-stretch md:gap-1">
-        <div className="order-2 flex shrink-0 items-center gap-1.5 text-[11px] whitespace-nowrap md:order-1 md:justify-between md:gap-2 md:text-xs">
-          <div className="flex items-center gap-1.5 md:gap-2">
+      {/* Time and status above, so the slider gets the full width to drag along */}
+      <div className="flex min-w-0 flex-1 flex-col md:gap-1">
+        <div className="flex items-center justify-between gap-2 text-xs whitespace-nowrap">
+          <div className="flex items-center gap-2">
             <span
               ref={timeRef}
               className="font-semibold tabular-nums text-foreground"
@@ -214,13 +214,13 @@ export function Timeline({ plan, seatId, playback }: TimelineProps) {
             </span>
           </div>
 
-          <span className="hidden text-muted-foreground tabular-nums md:inline">
+          <span className="hidden text-muted-foreground tabular-nums sm:inline">
             {startClockTime}–{endClockTime}
           </span>
         </div>
 
         {/* 5-step coloured exposure strip + accessible range slider */}
-        <div className="relative order-1 flex h-7 min-w-[64px] flex-1 items-center md:order-2 md:flex-none">
+        <div className="relative flex h-7 items-center">
           <input
             ref={rangeRef}
             type="range"

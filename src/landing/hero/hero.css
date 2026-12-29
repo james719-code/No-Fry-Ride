@@ -3,7 +3,7 @@
 .hero-stage {
   position: relative;
   width: 100%;
-  height: clamp(640px, 100svh, 960px);
+  height: clamp(560px, 100svh, 960px);
   overflow: hidden;
   isolation: isolate;
   color: #ffffff;
@@ -75,6 +75,18 @@
         color-mix(in srgb, var(--hero-scrim, #0e3369) 62%, transparent) 42%,
         transparent 76%
       );
+  }
+}
+
+/* Short phones: the words reach further down the picture, so the dark sky does too */
+@media (max-width: 767px) and (max-height: 700px) {
+  .hero-scrim {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--hero-scrim, #0e3369) 86%, transparent) 0%,
+      color-mix(in srgb, var(--hero-scrim, #0e3369) 82%, transparent) 33%,
+      transparent 50%
+    );
   }
 }
 
@@ -154,6 +166,13 @@
   .hero-nav-link {
     font-size: 0.9375rem;
     padding: 0 0.7rem;
+  }
+}
+
+/* Small phones: one tidy row; the sections are a scroll away and linked again in the footer */
+@media (max-width: 479px) {
+  .hero-nav-section {
+    display: none;
   }
 }
 
@@ -396,7 +415,7 @@
 }
 
 .hero-dir-btn {
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 0.85rem;
   border: 0;
   border-radius: 999px;
@@ -430,6 +449,58 @@
   .hero-advice {
     white-space: nowrap;
     font-size: 0.9375rem;
+  }
+}
+
+/* Phone held sideways: everything fits in one low screen */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hero-stage {
+    height: max(100svh, 330px);
+  }
+
+  .hero-ui {
+    padding-block: 0.4rem 0.6rem;
+  }
+
+  .hero-copy-wrap {
+    padding-top: 0.2rem;
+  }
+
+  .hero-copy {
+    max-width: 19rem;
+  }
+
+  .hero-heading {
+    font-size: 2.3rem;
+  }
+
+  .hero-subcopy {
+    margin-top: 0.45rem;
+    font-size: 0.95rem;
+    line-height: 1.35;
+  }
+
+  .hero-cta-row {
+    margin-top: 0.6rem;
+  }
+
+  .hero-glass-bar {
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.2rem 0.9rem;
+  }
+
+  .hero-slider-group {
+    flex: 1 1 140px;
+  }
+
+  .hero-controls-row {
+    flex-wrap: nowrap;
+  }
+
+  .hero-advice {
+    font-size: 0.8125rem;
   }
 }
 

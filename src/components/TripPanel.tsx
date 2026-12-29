@@ -95,14 +95,14 @@ export function TripPanel({
 
   return (
     <div className="flex flex-col gap-3.5 p-4">
-      {/* Desktop app name header linking back to / (hidden on phones where it sits over the map) */}
-      <header
-        className={`hidden md:block ${hasPlan ? 'pb-0.5' : 'pb-1'}`}
-      >
-        <SiteNav />
+      {/* On phones the way home sits over the map instead */}
+      <header className={hasPlan ? 'hidden pb-0.5 md:block' : 'pb-1'}>
+        <div className="hidden md:block">
+          <SiteNav />
+        </div>
         {!hasPlan && (
           <>
-            <h1 className="font-display mt-4 text-[30px] leading-[1.05] font-extrabold tracking-tight">
+            <h1 className="font-display text-[26px] md:mt-4 md:text-[30px] leading-[1.05] font-extrabold tracking-tight">
               Where are you headed?
             </h1>
             <p className="mt-1.5 text-[15px] text-muted-foreground">

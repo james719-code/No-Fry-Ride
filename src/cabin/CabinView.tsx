@@ -30,7 +30,7 @@ const DRAG_SENSITIVITY_RAD_PER_PX = 0.0085
 const DRAG_THRESHOLD_PX = 5
 
 const ZOOM_TOGGLE_ITEM_CLASS =
-  'min-h-11 h-11 md:min-h-7 md:h-7 rounded-md border border-transparent bg-transparent px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:border-border data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-foreground'
+  'min-h-11 h-11 md:pointer-fine:min-h-7 md:pointer-fine:h-7 rounded-md border border-transparent bg-transparent px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:border-border data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-foreground'
 
 function detectTheme(): MapTheme {
   if (typeof document !== 'undefined') {
@@ -588,7 +588,7 @@ export function CabinView({
         <span
           ref={frontLabelRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 inline-flex items-center gap-1 rounded-sm border border-border bg-card/92 px-1.5 py-0.5 text-[10px] leading-none font-semibold tracking-wide text-foreground opacity-0 shadow-xs"
+          className="pointer-events-none absolute top-0 left-0 inline-flex items-center gap-1 rounded-sm border border-border bg-card/92 px-1.5 py-0.5 text-[11px] leading-none font-semibold tracking-wide text-foreground opacity-0 shadow-xs"
         >
           <span>Front</span>
           <svg
@@ -611,7 +611,7 @@ export function CabinView({
         <span
           ref={seatBadgeRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 rounded-sm bg-foreground px-1.5 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap text-background opacity-0 shadow-xs"
+          className="pointer-events-none absolute top-0 left-0 rounded-sm bg-foreground px-1.5 py-0.5 text-[11px] leading-none font-bold whitespace-nowrap text-background opacity-0 shadow-xs"
         >
           {seatBadgeText}
         </span>

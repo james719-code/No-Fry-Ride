@@ -70,7 +70,7 @@ export function DeparturePicker({ departMs, onChange }: DeparturePickerProps) {
           aria-label="Departure date (Philippine time)"
           value={dateValue}
           onChange={(event) => handleDateChange(event.target.value)}
-          className="h-11 bg-card text-base text-foreground md:text-sm"
+          className="h-11 bg-card text-base text-foreground md:pointer-fine:text-sm"
         />
         <Input
           id="trip-depart-time"
@@ -78,7 +78,7 @@ export function DeparturePicker({ departMs, onChange }: DeparturePickerProps) {
           aria-label="Departure time (Philippine time)"
           value={timeValue}
           onChange={(event) => handleTimeChange(event.target.value)}
-          className="h-11 bg-card text-base text-foreground md:text-sm"
+          className="h-11 bg-card text-base text-foreground md:pointer-fine:text-sm"
         />
       </div>
     </section>

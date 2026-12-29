@@ -7,7 +7,7 @@ export function SiteNav() {
       <a
         href="/"
         aria-label="No-Fry Ride home"
-        className="font-display inline-flex min-h-9 items-center rounded-full bg-[#f5b818] px-3.5 text-[15px] font-extrabold tracking-tight text-[#0f1a38] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="font-display inline-flex min-h-9 items-center pointer-coarse:min-h-11 rounded-full bg-[#f5b818] px-3.5 text-[15px] font-extrabold tracking-tight text-[#0f1a38] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         No-Fry Ride
       </a>

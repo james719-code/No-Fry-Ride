@@ -158,7 +158,8 @@ export async function mountHeroScene(
       // Portrait phone: whole bus in the lower half with Mayon rising behind it
       camera.fov = 45
       camBasePos.set(28, 4.7, -21.4)
-      camBaseLook.set(-0.4, 7, -0.55)
+      // Short phones: aim lower, which lifts the bus clear of the sun controls
+      camBaseLook.set(-0.4, h < 700 ? 4.6 : 7, -0.55)
     } else {
       // Desktop widescreen: low 3/4 view, bus filling ~50% width in lower-center/right, headline on left over sky
       camera.fov = 34

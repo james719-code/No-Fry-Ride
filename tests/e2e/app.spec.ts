@@ -68,6 +68,17 @@ for (const vehicle of ['car', 'van', 'jeepney', 'bus']) {
   })
 }
 
+test('a small phone gets a long time slider and no empty space below the planner', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/plan/')
+  await expect(page.getByRole('heading', { name: 'Where are you headed?' })).toBeVisible()
+  await page.goto('/plan/?from=Naga%20City&to=Caramoan&vehicle=bus')
+  const slider = page.getByRole('slider', { name: 'Trip timeline' })
+  await expect(slider).toBeVisible()
+  expect((await slider.boundingBox())!.width).toBeGreaterThan(170)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
+})
+
 test('missing road data gives a clear message', async ({ page }) => {
   await page.route('**/map/roads.bin', (r) => r.fulfill({ status: 404 }))
   await page.goto('/plan/?from=Naga%20City&to=Goa&vehicle=car')

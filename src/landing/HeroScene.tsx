@@ -190,10 +190,10 @@ export function HeroScene() {
         <header className="hero-topbar">
           <span className="hero-brand">No-Fry Ride</span>
           <nav aria-label="Site" className="hero-nav">
-            <a href="#popular-trips" className="hero-nav-link">
+            <a href="#popular-trips" className="hero-nav-link hero-nav-section">
               Popular trips
             </a>
-            <a href="#how-it-works" className="hero-nav-link">
+            <a href="#how-it-works" className="hero-nav-link hero-nav-section">
               How it works
             </a>
             <a href="/plan/" className="hero-nav-link">

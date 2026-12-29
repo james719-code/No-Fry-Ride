@@ -77,7 +77,7 @@ export default function App({
       {/* Control panel: below map on mobile (<768px), 400px left column on desktop (>=768px) */}
       <aside
         aria-label="Trip planner controls"
-        className="order-2 flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border bg-background md:order-1 md:h-full md:w-[400px] md:flex-none md:border-t-0 md:border-r"
+        className="relative order-2 flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border bg-background md:order-1 md:h-full md:w-[400px] md:flex-none md:border-t-0 md:border-r"
       >
         <TripPanel
           trip={trip}
@@ -89,10 +89,10 @@ export default function App({
         />
       </aside>
 
-      {/* Map area: top 38% on mobile (<768px), full-height right area on desktop (>=768px) */}
+      {/* Map area: on mobile (<768px) a strip on top, smaller until there is a trip to show; full-height right area on desktop (>=768px) */}
       <main
         aria-label="Route map"
-        className="relative order-1 h-[38%] w-full shrink-0 bg-muted md:order-2 md:h-full md:flex-1"
+        className={`relative order-1 w-full shrink-0 bg-muted md:order-2 md:h-full md:flex-1 ${trip.plan ? 'h-[40%]' : 'h-[28%]'}`}
       >
         <div className="absolute top-2.5 left-2.5 z-10 md:hidden">
           <a

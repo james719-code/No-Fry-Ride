@@ -156,7 +156,7 @@ describe('Landing page markup', () => {
 
   it('renders good to know, closing band, and required map credits', () => {
     expect(html).toContain('Bicol only')
-    expect(html).toContain('clouds, trees, window tint, or live traffic')
+    expect(html).toContain('clouds, shade from mountains, buildings or trees, window tint, or live traffic')
     expect(html).toContain('Travel times are estimates')
     expect(html).toContain('Nothing you type leaves your device.')
 

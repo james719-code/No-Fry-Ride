@@ -106,7 +106,10 @@ function fitRouteOnMap(
   const isDesktop = detectDesktop()
   const padding = isDesktop
     ? { top: 72, right: 96, bottom: 128, left: 72 }
-    : { top: 56, right: 32, bottom: 76, left: 32 }
+    : { top: 60, right: 32, bottom: 84, left: 32 }
+
+  // The map strip on phones grows when a trip appears; measure the new size before framing
+  map.resize()
 
   // fitBounds ignores how a tilted view spreads the near edge, so long routes can run off
   // screen. Try the camera, zoom out until every point is in view, then ease to the result.
