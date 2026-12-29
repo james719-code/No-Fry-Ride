@@ -96,7 +96,7 @@ npm run build
 npm run e2e
 ```
 
-`npm run e2e` runs the browser tests in Microsoft Edge and needs the map data built first.
+`npm run e2e` runs the browser tests in Microsoft Edge and needs the map data built first. GitHub does not run them, so run them yourself before pushing a change to how pages look or work.
 
 ## Going live
 

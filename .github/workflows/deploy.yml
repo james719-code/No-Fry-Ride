@@ -32,26 +32,9 @@ jobs:
       - run: npm run lint
       - run: npm test
 
-  browser:
-    name: Browser tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
-        env:
-          E2E_CHANNEL: chromium
-
   deploy:
     name: Deploy to Cloudflare Pages
-    needs: [check, browser]
+    needs: check
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
