@@ -87,3 +87,32 @@ for (const width of [1280, 375]) {
     await page.screenshot({ path: `test-results/nav-home-${width}.png` })
   })
 }
+
+test('the bus interior follows the chosen seat and the time', async ({ page }) => {
+  const seen = watch(page)
+  await page.setViewportSize({ width: 375, height: 900 })
+  await page.goto('/plan/?from=Naga%20City&to=Caramoan&vehicle=bus')
+  await expect(page.getByText('Buses on this route: Florencia and MRR')).toBeVisible()
+  const cabin = page.getByRole('region', { name: 'Inside the bus' })
+  await cabin.scrollIntoViewIfNeeded()
+  await expect(cabin.getByRole('radio', { name: 'My seat' })).toBeChecked()
+  await expect(cabin.getByText('Best overall')).toHaveCSS('opacity', '1')
+
+  await page.getByLabel(/^Back bench, right of centre/).first().click()
+  await expect(cabin.getByText('You', { exact: true })).toHaveCSS('opacity', '1')
+  await page.waitForTimeout(1200)
+  await cabin.screenshot({ path: 'test-results/bus-back-bench.png' })
+
+  const line = cabin.locator('p').first()
+  await expect(line).toHaveText(/AM|PM|No sun now/)
+  const before = await line.textContent()
+  await page.getByRole('slider').first().focus()
+  for (let i = 0; i < 5; i++) await page.keyboard.press('PageUp')
+  await expect(line).not.toHaveText(before!)
+
+  await cabin.getByRole('radio', { name: 'Whole bus' }).click()
+  await expect(cabin.getByRole('radio', { name: 'Whole bus' })).toBeChecked()
+  await page.waitForTimeout(500)
+  await cabin.screenshot({ path: 'test-results/bus-whole.png' })
+  expect(seen.errors).toEqual([])
+})

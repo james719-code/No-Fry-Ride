@@ -196,7 +196,7 @@ export function computeVehicleLayout(vehicle: Vehicle): VehicleLayout {
   }
   const minDxPx = Number.isFinite(minSameRowDx) ? minSameRowDx * scaleX : 54
 
-  const seatW = Math.min(48, Math.max(36, Math.floor(minDxPx - 5)))
+  const seatW = Math.min(48, Math.max(34, Math.floor(minDxPx - 5)))
   const seatH =
     rowYs.length >= 8 ? 31 : rowYs.length >= 4 ? 38 : 44
 

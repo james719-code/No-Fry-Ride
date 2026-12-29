@@ -104,7 +104,7 @@ describe('popular trip ticket links', () => {
       '/plan/?from=Naga%20City&to=Legazpi%20City&vehicle=bus',
       '/plan/?from=Daet&to=Naga%20City&vehicle=van',
       '/plan/?from=Legazpi%20City&to=Sorsogon%20City&vehicle=jeepney',
-      '/plan/?from=Naga%20City&to=Goa&vehicle=van',
+      '/plan/?from=Naga%20City&to=Caramoan&vehicle=bus',
     ])
   })
 

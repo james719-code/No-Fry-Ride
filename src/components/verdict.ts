@@ -321,8 +321,12 @@ export function seatAdvice(
           ? `${chosenLabel}: minimal sun.`
           : `${chosenLabel}: ${chosenSunMin} min in the sun.`
 
-      const insteadPrefix =
-        side === 'right'
+      // Already on the better side: name the seat, since "sit on the left instead" would not help.
+      const alreadyThere =
+        side !== null && isOnAdvisedSide(chosen.seat, side, frontCutY, backCutY)
+      const insteadPrefix = alreadyThere
+        ? `Try ${lowercaseFirst(bestEntry.seat.label)} instead`
+        : side === 'right'
           ? 'Sit on the right instead'
           : side === 'left'
             ? 'Sit on the left instead'
@@ -332,10 +336,13 @@ export function seatAdvice(
                 ? 'Sit near the front instead'
                 : `Try ${lowercaseFirst(bestEntry.seat.label)} instead`
 
+      const insteadSunMin = alreadyThere
+        ? Math.round(bestEntry.result.sunMinutes)
+        : advisedSunMin
       const detail =
-        advisedSunMin <= 0
+        insteadSunMin <= 0
           ? `${insteadPrefix}: no sun on this trip.`
-          : `${insteadPrefix}: about ${advisedSunMin} min.`
+          : `${insteadPrefix}: about ${insteadSunMin} min.`
 
       return {
         headline,

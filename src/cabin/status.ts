@@ -48,16 +48,22 @@ export function describeSunDirection(sunDir: Vec3): string {
  * Live one-line readout for the cabin view:
  * - On a ferry: "On the ferry"
  * - At night: "No sun now"
- * - Daytime on road: e.g. "8:42 AM: sun from the front right"
+ * - Daytime on road: e.g. "8:45 AM: sun from the left, on this seat now"
+ *   or "8:45 AM: sun from the left, this seat is shaded" (when activeSeatExposure is given).
  */
 export function formatCabinStatus(
   sample: Sample,
   sun: SunPosition,
   sunDir: Vec3,
+  activeSeatExposure?: number,
 ): string {
   if (sample.ferry) return 'On the ferry'
   if (sun.elevation <= 0 || sunDir[2] <= 0) return 'No sun now'
-  return `${formatPhClockTime(sample.timeMs)}: ${describeSunDirection(sunDir)}`
+  const base = `${formatPhClockTime(sample.timeMs)}: ${describeSunDirection(sunDir)}`
+  if (activeSeatExposure === undefined) return base
+  return activeSeatExposure > 0
+    ? `${base}, on this seat now`
+    : `${base}, this seat is shaded`
 }
 
 /** Formats a ferry duration in seconds into a compact phrase such as "2 h 45 min" or "40 min". */

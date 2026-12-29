@@ -6,6 +6,7 @@ import { PlaceSearch } from '@/components/PlaceSearch'
 import { SeatMap } from '@/components/SeatMap'
 import { SiteNav } from '@/components/SiteNav'
 import { VehicleTrafficControls } from '@/components/VehicleTrafficControls'
+import { busLinesNote, formatTripDuration } from '@/components/tripFacts'
 import { VerdictPanel } from '@/components/VerdictPanel'
 import { formatTripSummaryMeta, parsePlanParams } from '@/components/planParams'
 import { seatAdvice } from '@/components/verdict'
@@ -70,6 +71,7 @@ export function TripPanel({
   const hasPlan = Boolean(trip.plan)
   const activeSeatId = trip.selectedSeatId ?? trip.plan?.result.bestSeatId ?? null
   const showOpenForm = !hasPlan || isEditing
+  const busLines = busLinesNote(trip.vehicleId, trip.from?.name, trip.to?.name)
 
   const summaryMeta = formatTripSummaryMeta(
     trip.departMs,
@@ -166,7 +168,15 @@ export function TripPanel({
         </div>
       )}
 
-      {trip.plan && <FerryNote samples={trip.plan.samples} />}
+      {trip.plan && (
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium text-foreground">
+            {formatTripDuration(trip.plan.samples)}
+          </p>
+          {busLines && <p className="text-xs text-muted-foreground">{busLines}</p>}
+          <FerryNote samples={trip.plan.samples} />
+        </div>
+      )}
 
       {/* 3. Seat map */}
       <SeatMap

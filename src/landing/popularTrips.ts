@@ -43,12 +43,12 @@ export const POPULAR_TRIPS: readonly PopularTrip[] = [
     tone: 'chili',
   },
   {
-    id: 'naga-goa',
+    id: 'naga-caramoan',
     from: 'Naga City',
-    to: 'Goa',
-    vehicle: 'van',
-    vehicleLabel: 'Commuter Van',
-    corridor: 'Partido bound',
+    to: 'Caramoan',
+    vehicle: 'bus',
+    vehicleLabel: 'Provincial Bus',
+    corridor: 'Florencia and MRR',
     tone: 'leaf',
   },
 ] as const

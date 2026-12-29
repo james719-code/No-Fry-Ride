@@ -33,10 +33,10 @@ describe('seatAdvice', () => {
   it('advises sitting on the right for a bus with a sunny left side and non-zero shade minutes', () => {
     const result = makeBusResult(118, (seatId, x) => {
       if (x < -0.2) return { sun: 52, weighted: 44 }
-      if (seatId === '1C' || seatId === '1D' || seatId === '2C' || seatId === '2D') {
+      if (seatId === '1D' || seatId === '1E' || seatId === '2D' || seatId === '2E') {
         return { sun: 28, weighted: 22 }
       }
-      if (seatId === '3C' || seatId === '3D' || seatId === '4C' || seatId === '4D') {
+      if (seatId === '3D' || seatId === '3E' || seatId === '4D' || seatId === '4E') {
         return { sun: 22, weighted: 17 }
       }
       if (x > 0.2) return { sun: 12, weighted: 8 }
@@ -51,8 +51,8 @@ describe('seatAdvice', () => {
     expect(advice.tone).toBe('shade')
     expect(advice.side).toBe('right')
     // Every good seat on rows 5..11 right side is included
-    expect(advice.goodSeatIds).toContain('5D')
-    expect(advice.goodSeatIds).toContain('11E')
+    expect(advice.goodSeatIds).toContain('5E')
+    expect(advice.goodSeatIds).toContain('11F')
     expect(advice.goodSeatIds).not.toContain('2A')
     expect(advice.detail).not.toContain('(0 min)')
   })
@@ -155,7 +155,7 @@ describe('seatAdvice', () => {
         { seatId: '1B', sunMinutes: 25, weightedMinutes: 18, exposure: [] },
         { seatId: '2A', sunMinutes: 26, weightedMinutes: 20, exposure: [] },
         { seatId: '2B', sunMinutes: 10, weightedMinutes: 8, exposure: [] },
-        { seatId: '2C', sunMinutes: 26, weightedMinutes: 20, exposure: [] },
+        { seatId: '2D', sunMinutes: 26, weightedMinutes: 20, exposure: [] },
       ],
     }
 
@@ -182,6 +182,16 @@ describe('seatAdvice', () => {
     expect(advice.kind).toBe('chosen-bad')
   })
 
+  it('names a seat when the chosen one is already on the better side', () => {
+    const result = makeBusResult(100, (seatId, x) => {
+      if (seatId === '11C') return { sun: 5, weighted: 3 }
+      return x < -0.2 ? { sun: 30, weighted: 20 } : { sun: 60, weighted: 50 }
+    })
+    const advice = seatAdvice(result, VEHICLES.bus, '5B')
+    expect(advice.side).toBe('left')
+    expect(advice.detail).toBe('Try back bench, left of centre instead: about 5 min.')
+  })
+
   it('confirms when a chosen seat is among the good seats', () => {
     const result = makeBusResult(118, (_seatId, x) => {
       if (x < -0.2) return { sun: 45, weighted: 38 }
@@ -189,7 +199,7 @@ describe('seatAdvice', () => {
       return { sun: 20, weighted: 15 }
     })
 
-    const advice = seatAdvice(result, VEHICLES.bus, '5D')
+    const advice = seatAdvice(result, VEHICLES.bus, '5E')
     expect(advice.headline).toBe('Good pick.')
     expect(advice.detail).toBe(
       'Row 5, right window: about 5 of 118 min in the sun.',
@@ -205,7 +215,7 @@ describe('seatAdvice', () => {
       return { sun: 12, weighted: 9 }
     })
 
-    const advice = seatAdvice(result, VEHICLES.bus, '6D')
+    const advice = seatAdvice(result, VEHICLES.bus, '6E')
     expect(advice.headline).toBe('Good pick.')
     expect(advice.detail).toBe('Row 6, right window: no sun on this trip.')
     expect(advice.detail).not.toContain('(0 min)')

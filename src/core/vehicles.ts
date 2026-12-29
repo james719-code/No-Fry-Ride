@@ -90,26 +90,32 @@ const jeepney: Vehicle = {
   seats: jeepneySeats,
 }
 
+// Ordinary Bicol buses seat three on the left of the aisle and two on the right, with one long
+// bench across the back. (Confirmed by a local rider: three on the driver's side.)
 const busSeats: Seat[] = [
   { id: 'DRV', label: 'Driver', x: -0.9, y: 5.05, facing: 0, isDriver: true },
 ]
 for (let row = 1; row <= 10; row++) {
   const y = Number((3.85 - (row - 1) * 0.85).toFixed(2))
   busSeats.push(
-    { id: `${row}A`, label: `Row ${row}, left window`, x: -0.9, y, facing: 0 },
-    { id: `${row}B`, label: `Row ${row}, left aisle`, x: -0.42, y, facing: 0 },
-    { id: `${row}C`, label: `Row ${row}, right aisle`, x: 0.42, y, facing: 0 },
-    { id: `${row}D`, label: `Row ${row}, right window`, x: 0.9, y, facing: 0 },
+    { id: `${row}A`, label: `Row ${row}, left window`, x: -0.98, y, facing: 0 },
+    { id: `${row}B`, label: `Row ${row}, left middle`, x: -0.595, y, facing: 0 },
+    { id: `${row}C`, label: `Row ${row}, left aisle`, x: -0.205, y, facing: 0 },
+    { id: `${row}D`, label: `Row ${row}, right aisle`, x: 0.595, y, facing: 0 },
+    { id: `${row}E`, label: `Row ${row}, right window`, x: 0.98, y, facing: 0 },
   )
 }
 const backRowY = -4.65
 busSeats.push(
-  { id: '11A', label: 'Row 11, left window', x: -0.9, y: backRowY, facing: 0 },
-  { id: '11B', label: 'Row 11, left middle', x: -0.45, y: backRowY, facing: 0 },
-  { id: '11C', label: 'Row 11, centre', x: 0, y: backRowY, facing: 0 },
-  { id: '11D', label: 'Row 11, right middle', x: 0.45, y: backRowY, facing: 0 },
-  { id: '11E', label: 'Row 11, right window', x: 0.9, y: backRowY, facing: 0 },
+  { id: '11A', label: 'Back bench, left window', x: -0.98, y: backRowY, facing: 0 },
+  { id: '11B', label: 'Back bench, second from left', x: -0.595, y: backRowY, facing: 0 },
+  { id: '11C', label: 'Back bench, left of centre', x: -0.205, y: backRowY, facing: 0 },
+  { id: '11D', label: 'Back bench, right of centre', x: 0.205, y: backRowY, facing: 0 },
+  { id: '11E', label: 'Back bench, second from right', x: 0.595, y: backRowY, facing: 0 },
+  { id: '11F', label: 'Back bench, right window', x: 0.98, y: backRowY, facing: 0 },
 )
+
+const busRowYs = [...new Set(busSeats.filter((s) => !s.isDriver).map((s) => s.y))]
 
 const bus: Vehicle = {
   id: 'bus',
@@ -119,12 +125,11 @@ const bus: Vehicle = {
   height: 2.0,
   openings: [
     { face: 'front', from: -1.12, to: 1.12, bottom: 0.7, top: 1.85 },
-    ...sidePair(3.8, 5.45, 0.75, 1.78),
-    ...sidePair(2.0, 3.7, 0.75, 1.78),
-    ...sidePair(0.2, 1.9, 0.75, 1.78),
-    ...sidePair(-1.6, 0.1, 0.75, 1.78),
-    ...sidePair(-3.4, -1.7, 0.75, 1.78),
-    ...sidePair(-5.2, -3.5, 0.75, 1.78),
+    // Driver's window on the left; the boarding door on the right is left open.
+    { face: 'left', from: 4.45, to: 5.45, bottom: 0.75, top: 1.78 },
+    { face: 'right', from: 4.45, to: 5.4, bottom: 0.05, top: 1.85 },
+    // One narrow sliding window per row, as on the ordinary buses of Naga, Lagonoy and Caramoan.
+    ...busRowYs.flatMap((y) => sidePair(y - 0.38, y + 0.38, 0.75, 1.78)),
   ],
   seats: busSeats,
 }
@@ -134,4 +139,16 @@ export const VEHICLES: Record<VehicleId, Vehicle> = {
   van,
   jeepney,
   bus,
+}
+
+/**
+ * Road time compared with a car, allowing for stops and slower driving. Estimates, not measurements.
+ * The bus is set from a local rider's 4 hours for Naga to Caramoan; the van and jeepney are fitted to
+ * times in travel guides (Legazpi to Donsol: van 1.5 h, jeepney 2 h).
+ */
+export const ROAD_TIME_FACTOR: Record<VehicleId, number> = {
+  car: 1,
+  van: 1.5,
+  jeepney: 1.7,
+  bus: 1.5,
 }

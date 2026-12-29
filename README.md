@@ -27,7 +27,7 @@ No-Fry Ride tells a passenger travelling in the Bicol Region which seat in a car
 - Covers the Bicol Region only.
 - Assumes a clear sky with no clouds.
 - Ignores shade from trees, buildings, overhangs, and window tint.
-- Uses a manual traffic multiplier instead of live traffic.
+- Travel times are estimates: assumed speeds by road type, slower for vans, buses and jeepneys, with a manual traffic setting instead of live traffic.
 - Vehicle dimensions, window openings, and seat layouts are typical estimates, not exact blueprints.
 - Terrain elevation is coarse and used for the 3D map, not for hill-shadow blocking along the road.
 

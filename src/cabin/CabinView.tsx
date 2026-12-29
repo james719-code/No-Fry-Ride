@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { seatExposure } from '@/core/exposure'
 import { sunPosition, sunVector } from '@/core/sun'
 import type { Sample, VehicleId } from '@/core/types'
+import { VEHICLES } from '@/core/vehicles'
 import { interpolateSample, type PlaybackFrameListener } from '@/hooks/usePlayback'
 import type { MapTheme } from '@/map/style'
-import { createCabinScene, type CabinSceneController } from './scene'
+import {
+  createCabinScene,
+  defaultZoomMode,
+  wholeVehicleToggleLabel,
+  type CabinSceneController,
+  type CabinZoomMode,
+} from './scene'
 import { cabinHeading, formatCabinStatus } from './status'
 
 export interface CabinViewProps {
@@ -20,6 +29,9 @@ const STATUS_THROTTLE_MS = 1000
 const DRAG_SENSITIVITY_RAD_PER_PX = 0.0085
 const DRAG_THRESHOLD_PX = 5
 
+const ZOOM_TOGGLE_ITEM_CLASS =
+  'min-h-11 h-11 md:min-h-7 md:h-7 rounded-md border border-transparent bg-transparent px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:border-border data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-foreground'
+
 function detectTheme(): MapTheme {
   if (typeof document !== 'undefined') {
     if (document.documentElement.classList.contains('dark')) return 'dark'
@@ -29,6 +41,13 @@ function detectTheme(): MapTheme {
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   }
   return 'light'
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 function isWebGLSupported(): boolean {
@@ -42,12 +61,22 @@ function isWebGLSupported(): boolean {
   }
 }
 
-function computeStatusForSample(sample: Sample | null): string {
+function computeStatusForSample(
+  sample: Sample | null,
+  vehicleId: VehicleId,
+  activeSeatId: string | null,
+): string {
   if (!sample) return ''
   if (sample.ferry) return 'On the ferry'
   const sun = sunPosition(sample.timeMs, sample.lng, sample.lat)
   const dir = sunVector(sun, sample.heading)
-  return formatCabinStatus(sample, sun, dir)
+  const vehicle = VEHICLES[vehicleId]
+  const seat =
+    (activeSeatId ? vehicle.seats.find((s) => s.id === activeSeatId) : undefined) ??
+    vehicle.seats.find((s) => !s.isDriver) ??
+    vehicle.seats[0]
+  const exp = seat ? seatExposure(vehicle, seat, dir) : undefined
+  return formatCabinStatus(sample, sun, dir, exp)
 }
 
 export function CabinView({
@@ -64,12 +93,24 @@ export function CabinView({
   const [nearScreen, setNearScreen] = useState<boolean>(
     () => typeof IntersectionObserver === 'undefined',
   )
+  const [zoomOverride, setZoomOverride] = useState<{
+    vehicleId: VehicleId
+    mode: CabinZoomMode
+  } | null>(null)
+
+  const zoomMode: CabinZoomMode =
+    vehicleId === 'car'
+      ? 'whole'
+      : zoomOverride?.vehicleId === vehicleId
+        ? zoomOverride.mode
+        : defaultZoomMode(vehicleId)
 
   const sectionRef = useRef<HTMLElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const statusLineRef = useRef<HTMLParagraphElement | null>(null)
   const frontLabelRef = useRef<HTMLSpanElement | null>(null)
+  const frontArrowRef = useRef<SVGSVGElement | null>(null)
   const seatBadgeRef = useRef<HTMLSpanElement | null>(null)
 
   const controllerRef = useRef<CabinSceneController | null>(null)
@@ -78,6 +119,7 @@ export function CabinView({
 
   // Latest props in refs so playback & pointer callbacks never cause React re-renders
   const vehicleIdRef = useRef(vehicleId)
+  const zoomModeRef = useRef(zoomMode)
   const samplesRef = useRef(samples)
   const activeSeatIdRef = useRef(activeSeatId)
   const onSelectSeatRef = useRef(onSelectSeat)
@@ -104,11 +146,12 @@ export function CabinView({
 
   useEffect(() => {
     vehicleIdRef.current = vehicleId
+    zoomModeRef.current = zoomMode
     samplesRef.current = samples
     activeSeatIdRef.current = activeSeatId
     onSelectSeatRef.current = onSelectSeat
     getExactIndexRef.current = getExactIndex
-  }, [vehicleId, samples, activeSeatId, onSelectSeat, getExactIndex])
+  }, [vehicleId, zoomMode, samples, activeSeatId, onSelectSeat, getExactIndex])
 
   const writeStatusThrottled = useCallback((nextText: string, forceImmediate = false) => {
     const el = statusLineRef.current
@@ -150,11 +193,17 @@ export function CabinView({
 
     const frontLabel = frontLabelRef.current
     if (frontLabel) {
-      const pt = ctrl.getFrontLabelPoint()
+      const ind = ctrl.getFrontIndicator()
       frontLabel.style.top = '0px'
       frontLabel.style.left = '0px'
-      frontLabel.style.opacity = pt.visible ? '1' : '0'
-      frontLabel.style.transform = `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0) translate(-50%, -50%)`
+      frontLabel.style.opacity = ind.visible ? '1' : '0'
+      frontLabel.style.transform = `translate3d(${ind.x.toFixed(1)}px, ${ind.y.toFixed(1)}px, 0) translate(-50%, -50%)`
+
+      const arrow = frontArrowRef.current
+      if (arrow) {
+        arrow.style.display = ind.isEdgeArrow ? 'inline-block' : 'none'
+        arrow.style.transform = `rotate(${ind.angleDeg.toFixed(1)}deg)`
+      }
     }
 
     const seatBadge = seatBadgeRef.current
@@ -179,15 +228,21 @@ export function CabinView({
       }
       return
     }
-    rafIdRef.current = requestAnimationFrame(() => {
+    const tick = (now: number) => {
       rafIdRef.current = null
-      if (!dirtyRef.current) return
-      dirtyRef.current = false
       const ctrl = controllerRef.current
       if (!ctrl) return
-      ctrl.render()
-      syncOverlayLabels()
-    })
+      const animating = ctrl.stepTransition(now)
+      if (dirtyRef.current || animating) {
+        dirtyRef.current = false
+        ctrl.render()
+        syncOverlayLabels()
+      }
+      if (animating) {
+        rafIdRef.current = requestAnimationFrame(tick)
+      }
+    }
+    rafIdRef.current = requestAnimationFrame(tick)
   }, [syncOverlayLabels])
 
   const applySampleAtIndex = useCallback(
@@ -202,7 +257,10 @@ export function CabinView({
         writeStatusThrottled(text, force)
         scheduleRender()
       } else {
-        writeStatusThrottled(computeStatusForSample(sample), force)
+        writeStatusThrottled(
+          computeStatusForSample(sample, vehicleIdRef.current, activeSeatIdRef.current),
+          force,
+        )
       }
     },
     [scheduleRender, writeStatusThrottled],
@@ -264,6 +322,7 @@ export function CabinView({
         ctrl = createCabinScene(Three, canvas!, {
           vehicleId: vehicleIdRef.current,
           activeSeatId: activeSeatIdRef.current,
+          zoomMode: zoomModeRef.current,
           theme: detectTheme(),
           width: initialW,
           height: initialH,
@@ -340,17 +399,26 @@ export function CabinView({
   useEffect(() => {
     const ctrl = controllerRef.current
     if (!ctrl) return
-    ctrl.setVehicle(vehicleId)
+    ctrl.setVehicle(vehicleId, zoomModeRef.current)
     applySampleAtIndex(getExactIndexRef.current(), true)
   }, [vehicleId, applySampleAtIndex])
 
-  // Sync active seat outline changes
+  // Sync zoom mode toggle
   useEffect(() => {
     const ctrl = controllerRef.current
     if (!ctrl) return
-    ctrl.setActiveSeat(activeSeatId)
+    ctrl.setZoomMode(zoomMode)
     scheduleRender()
-  }, [activeSeatId, scheduleRender])
+  }, [zoomMode, scheduleRender])
+
+  // Sync active seat outline, status text, & smooth seat-camera easing (instant under prefers-reduced-motion)
+  useEffect(() => {
+    const ctrl = controllerRef.current
+    if (!ctrl) return
+    const text = ctrl.setActiveSeat(activeSeatId, !prefersReducedMotion())
+    if (text) writeStatusThrottled(text, true)
+    scheduleRender()
+  }, [activeSeatId, scheduleRender, writeStatusThrottled])
 
   // Sync new trip samples
   useEffect(() => {
@@ -370,7 +438,8 @@ export function CabinView({
   if (!webglAvailable || samples.length === 0) return null
 
   const initialSample = interpolateSample(samples, getExactIndex()) ?? samples[0]
-  const initialStatus = computeStatusForSample(initialSample)
+  const initialStatus = computeStatusForSample(initialSample, vehicleId, activeSeatId)
+  const seatBadgeText = activeSeatLabel === 'You' ? 'You' : 'Best overall'
 
   function handlePointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
     if (event.button !== 0 && event.pointerType === 'mouse') return
@@ -451,6 +520,7 @@ export function CabinView({
   }
 
   const heading = cabinHeading(vehicleId)
+  const showZoomToggle = vehicleId !== 'car'
 
   return (
     <section
@@ -458,17 +528,46 @@ export function CabinView({
       aria-label={heading}
       className="flex flex-col gap-1.5 border-t border-border pt-3"
     >
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xs font-medium text-muted-foreground">{heading}</h2>
-        <span className="text-xs text-muted-foreground">Drag to turn</span>
+        {showZoomToggle ? (
+          <ToggleGroup
+            type="single"
+            value={zoomMode}
+            spacing={0}
+            aria-label="Cabin view zoom"
+            onValueChange={(next) => {
+              if (next === 'whole' || next === 'seat') {
+                setZoomOverride({ vehicleId, mode: next })
+              }
+            }}
+            className="inline-flex rounded-lg border border-border bg-muted p-0.5"
+          >
+            <ToggleGroupItem value="whole" className={ZOOM_TOGGLE_ITEM_CLASS}>
+              {wholeVehicleToggleLabel(vehicleId)}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="seat" className={ZOOM_TOGGLE_ITEM_CLASS}>
+              My seat
+            </ToggleGroupItem>
+          </ToggleGroup>
+        ) : (
+          <span className="text-xs text-muted-foreground">Drag to turn</span>
+        )}
       </div>
 
-      <p
-        ref={statusLineRef}
-        className="min-h-4 text-xs font-medium text-foreground tabular-nums"
-      >
-        {initialStatus}
-      </p>
+      <div className="flex items-baseline justify-between gap-2">
+        <p
+          ref={statusLineRef}
+          className="min-h-4 text-xs font-medium text-foreground tabular-nums"
+        >
+          {initialStatus}
+        </p>
+        {showZoomToggle && (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            Drag to turn
+          </span>
+        )}
+      </div>
 
       <div
         ref={stageRef}
@@ -489,16 +588,32 @@ export function CabinView({
         <span
           ref={frontLabelRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 rounded-sm border border-border bg-card/90 px-1.5 py-0.5 text-[10px] leading-none font-semibold tracking-wide text-foreground opacity-0 shadow-xs"
+          className="pointer-events-none absolute top-0 left-0 inline-flex items-center gap-1 rounded-sm border border-border bg-card/92 px-1.5 py-0.5 text-[10px] leading-none font-semibold tracking-wide text-foreground opacity-0 shadow-xs"
         >
-          Front
+          <span>Front</span>
+          <svg
+            ref={frontArrowRef}
+            width={10}
+            height={10}
+            viewBox="0 0 10 10"
+            fill="none"
+            className="hidden shrink-0"
+          >
+            <path
+              d="M1.5 5H8.5M8.5 5L5.5 2M8.5 5L5.5 8"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </span>
         <span
           ref={seatBadgeRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 rounded-sm bg-foreground px-1.5 py-0.5 text-[10px] leading-none font-bold text-background opacity-0 shadow-xs"
+          className="pointer-events-none absolute top-0 left-0 rounded-sm bg-foreground px-1.5 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap text-background opacity-0 shadow-xs"
         >
-          {activeSeatLabel}
+          {seatBadgeText}
         </span>
       </div>
     </section>

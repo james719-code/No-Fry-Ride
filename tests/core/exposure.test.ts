@@ -75,7 +75,7 @@ describe('VEHICLES', () => {
       }
     }
   })
-  it('seats passengers: car 5, van about 14, jeepney about 18, bus about 45', () => {
+  it('seats passengers: car 5, van about 14, jeepney about 18, bus about 57', () => {
     const n = (id: keyof typeof VEHICLES) => VEHICLES[id].seats.length
     expect(n('car')).toBe(5)
     expect(n('van')).toBeGreaterThanOrEqual(11)
@@ -83,7 +83,7 @@ describe('VEHICLES', () => {
     expect(n('jeepney')).toBeGreaterThanOrEqual(16)
     expect(n('jeepney')).toBeLessThanOrEqual(24)
     expect(n('bus')).toBeGreaterThanOrEqual(40)
-    expect(n('bus')).toBeLessThanOrEqual(55)
+    expect(n('bus')).toBeLessThanOrEqual(65)
   })
   it('jeepney benches face inward, and a low sun reaches the far bench through the opposite windows', () => {
     const v = VEHICLES.jeepney

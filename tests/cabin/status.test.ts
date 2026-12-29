@@ -50,21 +50,30 @@ describe('describeSunDirection & formatCabinStatus', () => {
     expect(describeSunDirection(sunVector({ azimuth: 90, elevation: 88 }, 0))).toBe('sun overhead')
   })
 
-  it('formats daytime, night, and ferry statuses', () => {
+  it('formats daytime (with active seat sun/shade), night, and ferry statuses', () => {
     const sample = makeSample()
     const frontRight = sunVector({ azimuth: 45, elevation: 35 }, 0)
     expect(
       formatCabinStatus(sample, { azimuth: 45, elevation: 35 }, frontRight),
     ).toBe('8:42 AM: sun from the front right')
 
+    const sample845 = makeSample({ timeMs: Date.UTC(2026, 2, 20, 0, 45, 0) })
+    const leftSun = sunVector({ azimuth: 270, elevation: 35 }, 0)
+    expect(
+      formatCabinStatus(sample845, { azimuth: 270, elevation: 35 }, leftSun, 2 / 3),
+    ).toBe('8:45 AM: sun from the left, on this seat now')
+    expect(
+      formatCabinStatus(sample845, { azimuth: 270, elevation: 35 }, leftSun, 0),
+    ).toBe('8:45 AM: sun from the left, this seat is shaded')
+
     const nightDir = sunVector({ azimuth: 90, elevation: -10 }, 0)
     expect(
-      formatCabinStatus(sample, { azimuth: 90, elevation: -10 }, nightDir),
+      formatCabinStatus(sample, { azimuth: 90, elevation: -10 }, nightDir, 0),
     ).toBe('No sun now')
 
     const ferrySample = makeSample({ ferry: true })
     expect(
-      formatCabinStatus(ferrySample, { azimuth: 45, elevation: 35 }, frontRight),
+      formatCabinStatus(ferrySample, { azimuth: 45, elevation: 35 }, frontRight, 1),
     ).toBe('On the ferry')
   })
 })

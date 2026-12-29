@@ -105,6 +105,15 @@ export function SeatMap({
 
   const layout = useMemo(() => computeVehicleLayout(vehicle), [vehicle])
 
+  const backBench = useMemo(() => {
+    const boxes = layout.seats.filter((box) => /^back bench/i.test(box.seat.label))
+    if (boxes.length < 2) return null
+    const left = Math.min(...boxes.map((box) => box.cx - box.width / 2))
+    const right = Math.max(...boxes.map((box) => box.cx + box.width / 2))
+    const { cy, height } = boxes[0]
+    return { x: left - 2, y: cy - height / 2 + 6, width: right - left + 4, height: height + 1 }
+  }, [layout])
+
   const resultBySeatId = useMemo(() => {
     const map = new Map<string, SeatResult>()
     if (!result) return map
@@ -308,6 +317,20 @@ export function SeatMap({
                 opacity={0.55}
               />
             </g>
+          )}
+
+          {/* The bus's back row is one long bench */}
+          {backBench && (
+            <rect
+              x={backBench.x}
+              y={backBench.y}
+              width={backBench.width}
+              height={backBench.height}
+              rx={9}
+              fill="var(--muted)"
+              stroke="var(--seat-outline)"
+              strokeWidth={1.25}
+            />
           )}
 
           {/* Seats */}

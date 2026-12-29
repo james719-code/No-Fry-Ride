@@ -3,7 +3,7 @@ import { analyseTrip } from '../core/exposure'
 import { parseRoads } from '../core/roads'
 import { createRouter, type Router } from '../core/routing'
 import { buildSamples } from '../core/samples'
-import { VEHICLES } from '../core/vehicles'
+import { ROAD_TIME_FACTOR, VEHICLES } from '../core/vehicles'
 
 export interface WorkerPlanRequest {
   id: number
@@ -66,7 +66,8 @@ async function handleRequest({ id, request }: WorkerPlanRequest): Promise<void> 
   try {
     const router = await getRouter()
     const route = router.route(request.from, request.to)
-    const samples = buildSamples(route, request.departMs, request.traffic)
+    const roadTimeFactor = request.traffic * ROAD_TIME_FACTOR[request.vehicleId]
+    const samples = buildSamples(route, request.departMs, roadTimeFactor)
     const vehicle = VEHICLES[request.vehicleId]
     const result = analyseTrip(vehicle, samples)
     workerSelf.postMessage({ id, ok: true, plan: { route, samples, result } })
