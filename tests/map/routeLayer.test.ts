@@ -172,6 +172,17 @@ describe('mergeRouteSegments', () => {
 })
 
 describe('buildRouteGeoJSON', () => {
+  it('shows a pin for each chosen place before a route exists', () => {
+    const pins = (chosen?: { start?: [number, number]; end?: [number, number] }) =>
+      buildRouteGeoJSON(null, null, PALETTE, { start: 'Naga City', end: 'Caramoan' }, chosen).endpoints.features.map(
+        (f) => [f.properties.badge, f.properties.label, f.geometry.coordinates],
+      )
+    expect(pins()).toEqual([])
+    expect(pins({ start: [123.18, 13.62] })).toEqual([['A', 'Naga City', [123.18, 13.62]]])
+    expect(pins({ end: [123.86, 13.77] })).toEqual([['B', 'Caramoan', [123.86, 13.77]]])
+    expect(pins({ start: [123.18, 13.62], end: [123.86, 13.77] })).toHaveLength(2)
+  })
+
   it('builds merged 5-step route features plus A and B pins with non-overlapping label placement', () => {
     // Heading north (0 deg): start label offsets south (positive y, anchor top) away from vehicle
     const samples = [makeSample(0, false, 0), makeSample(1, false, 0), makeSample(2, false, 0)]

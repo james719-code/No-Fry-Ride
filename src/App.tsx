@@ -98,7 +98,7 @@ export default function App({
           <a
             href="/"
             aria-label="Back to the No-Fry Ride home page"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
             Home
@@ -110,8 +110,8 @@ export default function App({
           vehicleId={trip.vehicleId}
           index={playback.index}
           onPick={handleMapPick}
-          startLabel={from?.name}
-          endLabel={to?.name}
+          start={from}
+          end={to}
           subscribePlayback={playback.subscribe}
           getExactIndex={playback.getExactIndex}
         />

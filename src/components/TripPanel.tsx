@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CabinView } from '@/cabin/CabinView'
 import { FerryNote } from '@/cabin/FerryNote'
 import { DeparturePicker } from '@/components/DeparturePicker'
+import { JourneyCard } from '@/components/JourneyCard'
 import { PlaceSearch } from '@/components/PlaceSearch'
 import { SeatMap } from '@/components/SeatMap'
 import { SiteNav } from '@/components/SiteNav'
@@ -73,6 +74,16 @@ export function TripPanel({
   const showOpenForm = !hasPlan || isEditing
   const busLines = busLinesNote(trip.vehicleId, trip.from?.name, trip.to?.name)
 
+  const tripFacts = trip.plan && (
+    <div className="flex flex-col gap-1">
+      <p className="text-[15px] font-semibold text-foreground">
+        {formatTripDuration(trip.plan.samples)}
+      </p>
+      {busLines && <p className="text-sm text-muted-foreground">{busLines}</p>}
+      <FerryNote samples={trip.plan.samples} />
+    </div>
+  )
+
   const summaryMeta = formatTripSummaryMeta(
     trip.departMs,
     trip.vehicleId,
@@ -83,13 +94,18 @@ export function TripPanel({
     <div className="flex flex-col gap-3.5 p-4">
       {/* Desktop app name header linking back to / (hidden on phones where it sits over the map) */}
       <header
-        className={`hidden md:block ${hasPlan ? 'pb-0.5' : 'border-b border-border pb-3'}`}
+        className={`hidden md:block ${hasPlan ? 'pb-0.5' : 'pb-1'}`}
       >
         <SiteNav />
         {!hasPlan && (
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Find the shady seat for your trip in Bicol.
-          </p>
+          <>
+            <h1 className="font-display mt-4 text-[30px] leading-[1.05] font-extrabold tracking-tight">
+              Where are you headed?
+            </h1>
+            <p className="mt-1.5 text-[15px] text-muted-foreground">
+              Find the shady seat for your trip in Bicol.
+            </p>
+          </>
         )}
       </header>
 
@@ -147,47 +163,22 @@ export function TripPanel({
           />
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-foreground">
-              {trip.from?.name} to {trip.to?.name}
-            </p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {summaryMeta}
-            </p>
-          </div>
+        <JourneyCard from={trip.from?.name} to={trip.to?.name} meta={summaryMeta} facts={tripFacts}>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setIsEditing(true)}
-            className="min-h-11 shrink-0 bg-background px-3 text-sm"
+            className="min-h-11 shrink-0 bg-background px-3.5 text-sm"
           >
             Edit
           </Button>
-        </div>
+        </JourneyCard>
       )}
 
-      {trip.plan && (
-        <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium text-foreground">
-            {formatTripDuration(trip.plan.samples)}
-          </p>
-          {busLines && <p className="text-xs text-muted-foreground">{busLines}</p>}
-          <FerryNote samples={trip.plan.samples} />
-        </div>
-      )}
+      {trip.plan && showOpenForm && tripFacts}
 
-      {/* 3. Seat map */}
-      <SeatMap
-        vehicleId={trip.vehicleId}
-        result={trip.plan?.result ?? null}
-        goodSeatIds={advice?.goodSeatIds ?? []}
-        selectedSeatId={trip.selectedSeatId}
-        onSelectSeat={trip.setSelectedSeatId}
-      />
-
-      {/* 4. 3D cabin view */}
+      {/* 3. 3D view of the seats, high up so it is seen without scrolling */}
       {trip.plan &&
         trip.plan.samples.length > 0 &&
         subscribePlayback &&
@@ -202,6 +193,15 @@ export function TripPanel({
             onSelectSeat={trip.setSelectedSeatId}
           />
         )}
+
+      {/* 4. Seat map */}
+      <SeatMap
+        vehicleId={trip.vehicleId}
+        result={trip.plan?.result ?? null}
+        goodSeatIds={advice?.goodSeatIds ?? []}
+        selectedSeatId={trip.selectedSeatId}
+        onSelectSeat={trip.setSelectedSeatId}
+      />
     </div>
   )
 }

@@ -35,3 +35,4 @@ playwright-report
 .wrangler
 .vite
 .e2e-dist
+.look/

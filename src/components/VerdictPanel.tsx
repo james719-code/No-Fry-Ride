@@ -55,7 +55,7 @@ export function VerdictPanel({
       aria-label="Trip verdict"
       role="status"
       aria-live="polite"
-      className={`verdict-transition rounded-lg px-4 py-3.5 ${surfaceClass}`}
+      className={`verdict-transition rounded-xl px-4 py-4 ${surfaceClass}`}
     >
       <p className="font-display text-[26px] leading-[1.15] font-bold tracking-tight md:text-[30px]">
         {advice.headline}

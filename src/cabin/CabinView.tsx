@@ -529,7 +529,7 @@ export function CabinView({
       className="flex flex-col gap-1.5 border-t border-border pt-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-medium text-muted-foreground">{heading}</h2>
+        <h2 className="font-display text-lg leading-tight font-bold tracking-tight text-foreground">{heading}</h2>
         {showZoomToggle ? (
           <ToggleGroup
             type="single"

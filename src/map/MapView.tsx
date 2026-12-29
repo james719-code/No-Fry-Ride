@@ -3,7 +3,7 @@ import { Crosshair } from 'lucide-react'
 import type * as maplibregl from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type * as THREE from 'three'
-import type { TripPlan } from '@/core/api'
+import type { Place, TripPlan } from '@/core/api'
 import type { LngLat, VehicleId } from '@/core/types'
 import { interpolateSample, type PlaybackFrameListener } from '@/hooks/usePlayback'
 import {
@@ -26,8 +26,9 @@ export interface MapViewProps {
   vehicleId: VehicleId
   index: number
   onPick: (lngLat: LngLat) => void
-  startLabel?: string
-  endLabel?: string
+  /** The chosen places; each gets a pin straight away, before a route exists. */
+  start?: Place | null
+  end?: Place | null
   /** Optional imperative frame subscription so playback never triggers React re-renders. */
   subscribePlayback?: (listener: PlaybackFrameListener) => () => void
   /** Optional ref reader for the current fractional playback index. */
@@ -36,6 +37,7 @@ export interface MapViewProps {
 
 const BICOL_CENTER: LngLat = [123.45, 13.35]
 const DEFAULT_ZOOM = 8.2
+const CHOSEN_PLACE_ZOOM = 11
 const ROUTE_FIT_PITCH = 55
 const DESKTOP_MEDIA_QUERY = '(min-width: 768px)'
 
@@ -162,11 +164,13 @@ export function MapView({
   vehicleId,
   index,
   onPick,
-  startLabel,
-  endLabel,
+  start,
+  end,
   subscribePlayback,
   getExactIndex,
 }: MapViewProps) {
+  const startLabel = start?.name
+  const endLabel = end?.name
   const containerRef = useRef<HTMLDivElement | null>(null)
 
   const [status, setStatus] = useState<MapStatus>(() =>
@@ -197,6 +201,7 @@ export function MapView({
   const themeRef = useRef(theme)
   const isDesktopRef = useRef(isDesktop)
   const labelsRef = useRef({ start: startLabel, end: endLabel })
+  const chosenRef = useRef({ start: start?.coord, end: end?.coord })
   const onPickRef = useRef(onPick)
   const followingRef = useRef(following)
   const exactIndexRef = useRef(index)
@@ -209,9 +214,10 @@ export function MapView({
     themeRef.current = theme
     isDesktopRef.current = isDesktop
     labelsRef.current = { start: startLabel, end: endLabel }
+    chosenRef.current = { start: start?.coord, end: end?.coord }
     onPickRef.current = onPick
     followingRef.current = following
-  }, [plan, seatId, vehicleId, theme, isDesktop, startLabel, endLabel, onPick, following])
+  }, [plan, seatId, vehicleId, theme, isDesktop, start, end, startLabel, endLabel, onPick, following])
 
   const applySampleAtIndex = useCallback((exactIndex: number) => {
     exactIndexRef.current = exactIndex
@@ -269,6 +275,7 @@ export function MapView({
       seatIdRef.current,
       themeRef.current,
       labelsRef.current,
+      chosenRef.current,
     )
 
     if (map.getLayer(SUN_LAYER_ID)) {
@@ -485,10 +492,14 @@ export function MapView({
     const maplibre = maplibreRef.current
     if (!map || !maplibre || status !== 'ready') return
 
-    updateRouteLayers(map, plan, seatId, themeRef.current, {
-      start: startLabel,
-      end: endLabel,
-    })
+    updateRouteLayers(
+      map,
+      plan,
+      seatId,
+      themeRef.current,
+      { start: startLabel, end: endLabel },
+      { start: start?.coord, end: end?.coord },
+    )
 
     const nextIdx = getExactIndex ? getExactIndex() : index
     applySampleAtIndex(nextIdx)
@@ -500,7 +511,19 @@ export function MapView({
     if (!plan) {
       lastFittedPlanRef.current = null
     }
-  }, [plan, seatId, startLabel, endLabel, status, index, getExactIndex, applySampleAtIndex])
+  }, [plan, seatId, start, end, startLabel, endLabel, status, index, getExactIndex, applySampleAtIndex])
+
+  // With only one place chosen, move the map to its pin. A place picked on the map is already in view.
+  const onlyPlace = start && end ? null : (start ?? end ?? null)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || status !== 'ready' || !onlyPlace || onlyPlace.kind === 'pin') return
+    map.easeTo({
+      center: onlyPlace.coord,
+      zoom: Math.max(map.getZoom(), CHOSEN_PLACE_ZOOM),
+      duration: prefersReducedMotion() ? 0 : 700,
+    })
+  }, [onlyPlace, status])
 
   // Update 3D vehicle model when vehicle type changes
   useEffect(() => {

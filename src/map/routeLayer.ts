@@ -344,17 +344,45 @@ function headingGoesNorth(headingDeg: number): boolean {
   return Math.cos((headingDeg * Math.PI) / 180) >= 0
 }
 
+/** Places picked in the form or on the map, before a route exists. */
+export interface ChosenPlaces {
+  start?: LngLat
+  end?: LngLat
+}
+
+function chosenPlacePins(
+  chosen: ChosenPlaces | undefined,
+  labels: { start?: string; end?: string } | undefined,
+): RouteEndpointFeature[] {
+  const pin = (kind: 'start' | 'end', coordinates: LngLat): RouteEndpointFeature => ({
+    type: 'Feature',
+    properties: {
+      kind,
+      badge: kind === 'start' ? 'A' : 'B',
+      label: labels?.[kind] || (kind === 'start' ? 'Start' : 'End'),
+      labelOffset: [0, 1.8],
+      labelAnchor: 'top',
+    },
+    geometry: { type: 'Point', coordinates },
+  })
+  return [
+    ...(chosen?.start ? [pin('start', chosen.start)] : []),
+    ...(chosen?.end ? [pin('end', chosen.end)] : []),
+  ]
+}
+
 /** Builds GeoJSON FeatureCollections for the 5-step coloured route line and A/B pins. */
 export function buildRouteGeoJSON(
   plan: TripPlan | null,
   seatId: string | null,
   palette: RoutePalette,
   labels?: { start?: string; end?: string },
+  chosen?: ChosenPlaces,
 ): RouteGeoJSONBundle {
   if (!plan || plan.samples.length === 0) {
     return {
       line: { type: 'FeatureCollection', features: [] },
-      endpoints: { type: 'FeatureCollection', features: [] },
+      endpoints: { type: 'FeatureCollection', features: chosenPlacePins(chosen, labels) },
     }
   }
 
@@ -574,10 +602,11 @@ export function updateRouteLayers(
   seatId: string | null,
   theme: MapTheme,
   labels?: { start?: string; end?: string },
+  chosen?: ChosenPlaces,
 ): void {
   ensureRouteLayers(map, theme)
   const palette = readRoutePalette(theme)
-  const bundle = buildRouteGeoJSON(plan, seatId, palette, labels)
+  const bundle = buildRouteGeoJSON(plan, seatId, palette, labels, chosen)
 
   const lineSource = map.getSource(ROUTE_LINE_SOURCE_ID) as GeoJSONSource | undefined
   if (lineSource) {
@@ -622,5 +651,5 @@ export function updateRouteLayers(
     map.setPaintProperty(ROUTE_ENDPOINT_LABEL_LAYER_ID, 'text-halo-color', palette.labelHalo)
   }
 
-  syncExcludedPlaceLabels(map, plan ? labels : null)
+  syncExcludedPlaceLabels(map, plan || chosen?.start || chosen?.end ? labels : null)
 }

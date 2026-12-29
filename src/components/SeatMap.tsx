@@ -197,7 +197,7 @@ export function SeatMap({
       className="flex flex-col gap-2.5"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-xs font-medium text-muted-foreground">
+        <h2 className="font-display text-lg leading-tight font-bold tracking-tight text-foreground">
           {vehicle.label}
         </h2>
         <span className="sr-only">Click or use arrow keys to choose a seat</span>

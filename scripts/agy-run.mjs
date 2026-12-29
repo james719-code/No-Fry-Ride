@@ -49,7 +49,7 @@ List real bugs and unmet requirements, most serious first, each with file, line 
 }
 
 const settings = JSON.stringify({
-  permissions: { allow: ['command(regex:^(npm (test|run (typecheck|lint|build|test))|npx (vitest|tsc|oxlint))( |$))'] },
+  permissions: { allow: ['command(regex:^(npm (test|run (typecheck|lint|build|test))|npx (vitest|tsc|oxlint)|node scripts/look\\.mjs)( |$))'] },
 })
 const settingsPath = path.join(logs, 'worker-settings.json')
 fs.writeFileSync(settingsPath, settings)
