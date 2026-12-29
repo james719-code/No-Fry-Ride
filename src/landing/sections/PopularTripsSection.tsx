@@ -20,7 +20,7 @@ function LeadTripCard({ trip }: { trip: PopularTrip }) {
   return (
     <a
       href={href}
-      className="landing-trip-card group grid grid-cols-1 overflow-hidden rounded-3xl lg:grid-cols-12"
+      className="slide-up landing-trip-card group grid grid-cols-1 overflow-hidden rounded-3xl lg:grid-cols-12"
     >
       <div className="relative aspect-[1500/930] overflow-hidden bg-[var(--landing-sky-deep)] lg:col-span-8 lg:aspect-[1500/930]">
         <img
@@ -127,7 +127,7 @@ export function PopularTripsSection() {
       className="bg-[var(--landing-ground)] py-16 sm:py-22"
     >
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-        <div className="mb-10 max-w-2xl space-y-3 sm:mb-12">
+        <div className="slide-up mb-10 max-w-2xl space-y-3 sm:mb-12">
           <h2
             id="popular-trips-heading"
             className="landing-display text-[2.125rem] leading-[1.03] font-extrabold tracking-[-0.03em] text-[var(--landing-ink)] sm:text-[3.5rem]"
@@ -142,7 +142,7 @@ export function PopularTripsSection() {
         <div className="space-y-6 lg:space-y-7">
           <LeadTripCard trip={leadTrip} />
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3 lg:gap-7">
+          <div className="slide-up landing-trip-strip md:grid md:grid-cols-3 md:gap-6 lg:gap-7">
             {secondaryTrips.map((trip) => (
               <TripCard key={trip.id} trip={trip} />
             ))}

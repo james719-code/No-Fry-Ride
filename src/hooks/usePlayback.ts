@@ -41,6 +41,8 @@ export interface PlaybackController {
   toggle: () => void
   seek: (nextIndex: number) => void
   step: (delta: number) => void
+  /** Slows playback for close-up views; 1 plays the whole trip in 30 seconds. */
+  setRate: (rate: number) => void
   getExactIndex: () => number
   subscribe: (listener: PlaybackFrameListener) => () => void
 }
@@ -190,6 +192,7 @@ export function usePlayback(
   const reducedMotionRef = useRef(reducedMotion)
   const listenersRef = useRef<Set<PlaybackFrameListener>>(new Set())
   const rafIdRef = useRef<number | null>(null)
+  const rateRef = useRef(1)
 
   const notify = useCallback((exactIndex: number) => {
     for (const listener of listenersRef.current) {
@@ -252,7 +255,7 @@ export function usePlayback(
 
       const next = advancePlayback(
         stateRef.current,
-        deltaMs,
+        deltaMs * rateRef.current,
         sampleCountRef.current,
         reducedMotionRef.current,
       )
@@ -374,6 +377,10 @@ export function usePlayback(
     [seek, stopRaf],
   )
 
+  const setRate = useCallback((rate: number) => {
+    rateRef.current = rate
+  }, [])
+
   const getExactIndex = useCallback(() => stateRef.current.exactIndex, [])
 
   const subscribe = useCallback((listener: PlaybackFrameListener) => {
@@ -392,6 +399,7 @@ export function usePlayback(
     toggle,
     seek,
     step,
+    setRate,
     getExactIndex,
     subscribe,
   }

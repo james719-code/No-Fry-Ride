@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Crosshair } from 'lucide-react'
 import type * as maplibregl from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type * as THREE from 'three'
@@ -18,6 +17,16 @@ import {
 } from './routeLayer'
 import { buildStyle, MAP_ATTRIBUTION, type MapTheme } from './style'
 import { createSunLayer, SUN_LAYER_ID, type SunLayerController } from './sunLayer'
+import {
+  blendCamera,
+  chaseCamera,
+  easeBearing,
+  isChase,
+  shortestTurn,
+  type ChaseCamera,
+  type MapInsets,
+  type MapViewMode,
+} from './views'
 import './mapControls.css'
 
 export interface MapViewProps {
@@ -26,6 +35,11 @@ export interface MapViewProps {
   vehicleId: VehicleId
   index: number
   onPick: (lngLat: LngLat) => void
+  view: MapViewMode
+  /** Called when the person moves the map by hand, and when a new trip should be shown whole. */
+  onViewChange: (view: MapViewMode) => void
+  /** Space covered by the panels around the map. */
+  insets: MapInsets
   /** The chosen places; each gets a pin straight away, before a route exists. */
   start?: Place | null
   end?: Place | null
@@ -38,7 +52,9 @@ export interface MapViewProps {
 const BICOL_CENTER: LngLat = [123.45, 13.35]
 const DEFAULT_ZOOM = 8.2
 const CHOSEN_PLACE_ZOOM = 11
-const ROUTE_FIT_PITCH = 55
+const ROUTE_FIT_PITCH = 50
+const CAMERA_GLIDE_MS = 1500
+const NO_PADDING = { top: 0, right: 0, bottom: 0, left: 0 }
 const DESKTOP_MEDIA_QUERY = '(min-width: 768px)'
 
 type MapStatus = 'loading' | 'ready' | 'no-webgl'
@@ -90,6 +106,7 @@ function fitRouteOnMap(
   map: maplibregl.Map,
   maplibre: typeof maplibregl,
   plan: TripPlan,
+  padding: MapInsets,
 ): void {
   const coords =
     plan.route.coords.length >= 2
@@ -103,14 +120,6 @@ function fitRouteOnMap(
     bounds.extend(coords[i])
   }
 
-  const isDesktop = detectDesktop()
-  const padding = isDesktop
-    ? { top: 72, right: 96, bottom: 128, left: 72 }
-    : { top: 60, right: 32, bottom: 84, left: 32 }
-
-  // The map strip on phones grows when a trip appears; measure the new size before framing
-  map.resize()
-
   // fitBounds ignores how a tilted view spreads the near edge, so long routes can run off
   // screen. Try the camera, zoom out until every point is in view, then ease to the result.
   const before = {
@@ -118,11 +127,14 @@ function fitRouteOnMap(
     zoom: map.getZoom(),
     bearing: map.getBearing(),
     pitch: map.getPitch(),
+    padding: map.getPadding(),
   }
+  // The panels are handled below, so the camera's own padding starts from nothing
+  map.setPadding(NO_PADDING)
   const { clientWidth: width, clientHeight: height } = map.getContainer()
-  map.fitBounds(bounds, { pitch: ROUTE_FIT_PITCH, padding, maxZoom: 15, duration: 0 })
+  map.fitBounds(bounds, { pitch: ROUTE_FIT_PITCH, bearing: 0, padding, maxZoom: 15, duration: 0 })
   const step = Math.max(1, Math.floor(coords.length / 200))
-  for (let attempt = 0; attempt < 8; attempt++) {
+  for (let attempt = 0; attempt < 12; attempt++) {
     let minX = Infinity
     let maxX = -Infinity
     let minY = Infinity
@@ -155,10 +167,11 @@ function fitRouteOnMap(
     zoom: map.getZoom(),
     bearing: map.getBearing(),
     pitch: map.getPitch(),
+    padding: NO_PADDING,
   }
   if (prefersReducedMotion()) return
   map.jumpTo(before)
-  map.easeTo({ ...target, duration: 700 })
+  map.easeTo({ ...target, duration: 1100 })
 }
 
 export function MapView({
@@ -167,6 +180,9 @@ export function MapView({
   vehicleId,
   index,
   onPick,
+  view,
+  onViewChange,
+  insets,
   start,
   end,
   subscribePlayback,
@@ -182,8 +198,6 @@ export function MapView({
   const [tilesMissing, setTilesMissing] = useState(false)
   const [theme, setTheme] = useState<MapTheme>(detectTheme)
   const [isDesktop, setIsDesktop] = useState<boolean>(detectDesktop)
-  const [followingState, setFollowingState] = useState(false)
-  const following = followingState && plan !== null
 
   // Imperative refs so animation frames and map callbacks never force React re-renders
   const mapRef = useRef<maplibregl.Map | null>(null)
@@ -206,7 +220,18 @@ export function MapView({
   const labelsRef = useRef({ start: startLabel, end: endLabel })
   const chosenRef = useRef({ start: start?.coord, end: end?.coord })
   const onPickRef = useRef(onPick)
-  const followingRef = useRef(following)
+  const viewRef = useRef(view)
+  const onViewChangeRef = useRef(onViewChange)
+  const insetsRef = useRef(insets)
+  const closeUpRef = useRef(false)
+  /** The moving camera of the follow and roof views. */
+  const chaseRef = useRef<{ bearing: number; steppedAt: number; from: ChaseCamera | null; glideStart: number; raf: number }>({
+    bearing: 0,
+    steppedAt: 0,
+    from: null,
+    glideStart: 0,
+    raf: 0,
+  })
   const exactIndexRef = useRef(index)
   const lastFittedPlanRef = useRef<TripPlan | null>(null)
 
@@ -219,8 +244,65 @@ export function MapView({
     labelsRef.current = { start: startLabel, end: endLabel }
     chosenRef.current = { start: start?.coord, end: end?.coord }
     onPickRef.current = onPick
-    followingRef.current = following
-  }, [plan, seatId, vehicleId, theme, isDesktop, start, end, startLabel, endLabel, onPick, following])
+    viewRef.current = view
+    onViewChangeRef.current = onViewChange
+    insetsRef.current = insets
+  }, [plan, seatId, vehicleId, theme, isDesktop, start, end, startLabel, endLabel, onPick, view, onViewChange, insets])
+
+  /** Moves the follow or roof camera one step. Returns false once it has nothing left to do. */
+  const stepChase = useCallback((): boolean => {
+    const map = mapRef.current
+    const mode = viewRef.current
+    const sample = planRef.current && interpolateSample(planRef.current.samples, exactIndexRef.current)
+    if (!map || !sample || !isChase(mode)) return false
+
+    const chase = chaseRef.current
+    const now = performance.now()
+    const still = prefersReducedMotion()
+    chase.bearing = still
+      ? sample.heading
+      : easeBearing(chase.bearing, sample.heading, Math.min(100, now - chase.steppedAt))
+    chase.steppedAt = now
+
+    let camera = chaseCamera(mode, sample, chase.bearing)
+    if (chase.from) {
+      const progress = still ? 1 : (now - chase.glideStart) / CAMERA_GLIDE_MS
+      camera = blendCamera(chase.from, camera, progress)
+      if (progress >= 1) chase.from = null
+    }
+    const { top, right, bottom, left } = insetsRef.current
+    // From the roof, keep the vehicle low so there is room above it for the sun
+    const open = map.getContainer().clientHeight - top - bottom
+    const extraTop = mode === 'roof' ? Math.max(0, open * 0.3) : 0
+    map.jumpTo({ ...camera, padding: { top: top + extraTop, right, bottom, left } })
+    return chase.from !== null || Math.abs(shortestTurn(chase.bearing, sample.heading)) > 0.3
+  }, [])
+
+  /** Keeps the camera gliding while playback is not already moving it every frame. */
+  const runChase = useCallback(() => {
+    const chase = chaseRef.current
+    if (chase.raf) return
+    const tick = () => {
+      chase.raf = 0
+      const alreadyMoved = performance.now() - chase.steppedAt < 5
+      if (alreadyMoved || stepChase()) chase.raf = requestAnimationFrame(tick)
+    }
+    chase.raf = requestAnimationFrame(tick)
+  }, [stepChase])
+
+  const startChase = useCallback(() => {
+    const map = mapRef.current
+    if (!map) return
+    map.stop()
+    const { lng, lat } = map.getCenter()
+    const chase = chaseRef.current
+    chase.from = { center: [lng, lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }
+    const sample = planRef.current && interpolateSample(planRef.current.samples, exactIndexRef.current)
+    chase.bearing = sample?.heading ?? map.getBearing()
+    chase.glideStart = performance.now()
+    chase.steppedAt = 0
+    runChase()
+  }, [runChase])
 
   const applySampleAtIndex = useCallback((exactIndex: number) => {
     exactIndexRef.current = exactIndex
@@ -231,10 +313,11 @@ export function MapView({
 
     sunLayerRef.current?.setSample(sample)
 
-    if (followingRef.current && sample && mapRef.current) {
-      mapRef.current.jumpTo({ center: [sample.lng, sample.lat] })
+    if (sample && isChase(viewRef.current)) {
+      stepChase()
+      runChase()
     }
-  }, [])
+  }, [stepChase, runChase])
 
   const syncControls = useCallback(
     (map: maplibregl.Map, maplibre: typeof maplibregl, desktop: boolean) => {
@@ -294,6 +377,7 @@ export function MapView({
       theme: themeRef.current,
       sample: currentSample,
     })
+    sunLayer.setCloseUp(closeUpRef.current)
     sunLayerRef.current = sunLayer
 
     // Insert the 3D vehicle & sun above the route line but beneath A/B pins & labels
@@ -410,13 +494,27 @@ export function MapView({
         onPickRef.current([event.lngLat.lng, event.lngLat.lat])
       })
 
-      // Release follow mode if the user manually pans the map
-      mapInstance.on('dragstart', () => {
-        if (followingRef.current) {
-          followingRef.current = false
-          setFollowingState(false)
-        }
+      // Moving the map by hand always wins over the automatic views. Watching the raw input is
+      // needed because a camera that moves every frame cancels MapLibre's own drag events.
+      const release = () => {
+        if (viewRef.current === 'free' || !planRef.current) return
+        viewRef.current = 'free'
+        onViewChangeRef.current('free')
+      }
+      const canvas = mapInstance.getCanvasContainer()
+      let pressed: { x: number; y: number } | null = null
+      canvas.addEventListener('wheel', release, { passive: true })
+      canvas.addEventListener('pointerdown', (event) => {
+        pressed = { x: event.clientX, y: event.clientY }
       })
+      canvas.addEventListener('pointermove', (event) => {
+        if (pressed && event.buttons && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 6) release()
+      })
+      for (const type of ['zoomstart', 'rotatestart', 'pitchstart'] as const) {
+        mapInstance.on(type, (event) => {
+          if (event.originalEvent) release()
+        })
+      }
 
       // Swallow missing-tile errors gracefully so the app stays usable
       mapInstance.on('error', () => {
@@ -432,10 +530,7 @@ export function MapView({
         attachOverlayLayers(mapInstance)
         setStatus('ready')
 
-        if (planRef.current && lastFittedPlanRef.current !== planRef.current) {
-          lastFittedPlanRef.current = planRef.current
-          fitRouteOnMap(mapInstance, maplibre, planRef.current)
-        }
+        if (!planRef.current) mapInstance.jumpTo({ center: BICOL_CENTER, padding: insetsRef.current })
       }
 
       mapInstance.once('style.load', handleStyleReady)
@@ -446,8 +541,11 @@ export function MapView({
 
     void init()
 
+    const chase = chaseRef.current
     return () => {
       cancelled = true
+      cancelAnimationFrame(chase.raf)
+      chase.raf = 0
       if (sunLayerRef.current) {
         sunLayerRef.current.dispose()
         sunLayerRef.current = null
@@ -509,12 +607,47 @@ export function MapView({
 
     if (plan && lastFittedPlanRef.current !== plan) {
       lastFittedPlanRef.current = plan
-      fitRouteOnMap(map, maplibre, plan)
+      if (isChase(viewRef.current)) {
+        startChase()
+      } else {
+        // Showing the whole route also runs below when the view changes
+        if (viewRef.current === 'free') onViewChangeRef.current('route')
+        else fitRouteOnMap(map, maplibre, plan, insetsRef.current)
+      }
     }
     if (!plan) {
       lastFittedPlanRef.current = null
     }
-  }, [plan, seatId, start, end, startLabel, endLabel, status, index, getExactIndex, applySampleAtIndex])
+  }, [plan, seatId, start, end, startLabel, endLabel, status, index, getExactIndex, applySampleAtIndex, startChase])
+
+  // Switch camera when a view is chosen
+  const shownViewRef = useRef<MapViewMode>(view)
+  useEffect(() => {
+    const map = mapRef.current
+    const maplibre = maplibreRef.current
+    if (!map || !maplibre || status !== 'ready' || shownViewRef.current === view) return
+    shownViewRef.current = view
+    // Looking around by hand keeps the vehicle as it was
+    if (view !== 'free') closeUpRef.current = view === 'roof'
+    sunLayerRef.current?.setCloseUp(closeUpRef.current)
+    if (isChase(view)) startChase()
+    else if (view === 'route' && planRef.current) {
+      fitRouteOnMap(map, maplibre, planRef.current, insetsRef.current)
+    }
+  }, [view, status, startChase])
+
+  // Keep the subject in the open part of the map when a panel grows or shrinks
+  const { top: insetTop, right: insetRight, bottom: insetBottom, left: insetLeft } = insets
+  useEffect(() => {
+    const map = mapRef.current
+    const maplibre = maplibreRef.current
+    if (!map || !maplibre || status !== 'ready') return
+    insetsRef.current = { top: insetTop, right: insetRight, bottom: insetBottom, left: insetLeft }
+    if (isChase(viewRef.current)) startChase()
+    else if (viewRef.current === 'route' && planRef.current) {
+      fitRouteOnMap(map, maplibre, planRef.current, insetsRef.current)
+    }
+  }, [insetTop, insetRight, insetBottom, insetLeft, status, startChase])
 
   // With only one place chosen, move the map to its pin. A place picked on the map is already in view.
   const onlyPlace = start && end ? null : (start ?? end ?? null)
@@ -524,7 +657,8 @@ export function MapView({
     map.easeTo({
       center: onlyPlace.coord,
       zoom: Math.max(map.getZoom(), CHOSEN_PLACE_ZOOM),
-      duration: prefersReducedMotion() ? 0 : 700,
+      padding: insetsRef.current,
+      duration: prefersReducedMotion() ? 0 : 1200,
     })
   }, [onlyPlace, status])
 
@@ -543,26 +677,6 @@ export function MapView({
     if (!subscribePlayback) return
     return subscribePlayback(applySampleAtIndex)
   }, [subscribePlayback, applySampleAtIndex])
-
-  function toggleFollow() {
-    if (!plan) return
-    const next = !following
-    followingRef.current = next
-    setFollowingState(next)
-
-    if (next && mapRef.current) {
-      const sample = interpolateSample(
-        plan.samples,
-        getExactIndex ? getExactIndex() : exactIndexRef.current,
-      )
-      if (sample) {
-        mapRef.current.easeTo({
-          center: [sample.lng, sample.lat],
-          duration: prefersReducedMotion() ? 0 : 350,
-        })
-      }
-    }
-  }
 
   if (status === 'no-webgl') {
     return (
@@ -604,29 +718,9 @@ export function MapView({
       {status === 'ready' && tilesMissing && (
         <div
           role="status"
-          className="pointer-events-none absolute top-14 left-2.5 z-10 max-w-xs rounded-md border border-border bg-card px-2.5 py-1.5 text-xs text-muted-foreground shadow-xs md:top-3 md:left-3"
+          className="pointer-events-none absolute top-32 left-2.5 z-10 max-w-[200px] rounded-md border border-border bg-card px-2.5 py-1.5 text-xs text-muted-foreground shadow-xs md:top-20 md:right-3 md:left-auto"
         >
           Map tiles not installed yet. Showing route and sun view on a plain background.
-        </div>
-      )}
-
-      {status === 'ready' && (
-        <div className="pointer-events-none absolute top-2.5 right-2.5 z-10 flex items-center gap-2 md:top-3 md:right-14">
-          <button
-            type="button"
-            disabled={!plan}
-            onClick={toggleFollow}
-            aria-pressed={following}
-            aria-label={following ? 'Stop following vehicle' : 'Follow vehicle'}
-            className={`pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-md border px-3 text-xs font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45 ${
-              following
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-card text-card-foreground hover:bg-accent'
-            }`}
-          >
-            <Crosshair className="size-3.5" aria-hidden="true" />
-            <span>{following ? 'Following' : 'Follow'}</span>
-          </button>
         </div>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { CabinView } from '@/cabin/CabinView'
 import { FerryNote } from '@/cabin/FerryNote'
 import { DeparturePicker } from '@/components/DeparturePicker'
@@ -23,6 +23,8 @@ export interface TripPanelProps {
   places: Place[]
   placesLoading?: boolean
   placesError?: boolean
+  isEditing?: boolean
+  onEditingChange?: (editing: boolean) => void
   initialSearch?: string
   subscribePlayback?: (listener: PlaybackFrameListener) => () => void
   getExactIndex?: () => number
@@ -33,11 +35,12 @@ export function TripPanel({
   places,
   placesLoading = false,
   placesError = false,
+  isEditing = false,
+  onEditingChange,
   initialSearch,
   subscribePlayback,
   getExactIndex,
 }: TripPanelProps) {
-  const [isEditing, setIsEditing] = useState(false)
   const appliedParamsRef = useRef(false)
   const applyInitialParams = trip.applyInitialParams
 
@@ -96,7 +99,7 @@ export function TripPanel({
   )
 
   return (
-    <div className="flex flex-col gap-3.5 p-4">
+    <div className="rise-in flex flex-col gap-3.5 p-4 pt-1 md:pt-4">
       {/* On phones the way home sits over the map instead */}
       <header className={hasPlan ? 'hidden pb-0.5 md:block' : 'pb-1'}>
         <div className="hidden md:block">
@@ -136,7 +139,7 @@ export function TripPanel({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setIsEditing(false)}
+                onClick={() => onEditingChange?.(false)}
                 className="min-h-11 bg-card px-3 text-sm"
               >
                 Done
@@ -173,7 +176,7 @@ export function TripPanel({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setIsEditing(true)}
+            onClick={() => onEditingChange?.(true)}
             className="min-h-11 shrink-0 bg-background px-3.5 text-sm"
           >
             Edit

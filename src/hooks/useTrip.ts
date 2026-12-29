@@ -92,7 +92,7 @@ export function useTrip(
 ): UseTripResult {
   const {
     debounceMs = PLAN_DEBOUNCE_MS,
-    initialVehicleId = 'car',
+    initialVehicleId = 'bus',
     initialTraffic = 1,
     initialDepartMs,
   } = options

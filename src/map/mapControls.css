@@ -84,6 +84,21 @@
   color: var(--foreground);
 }
 
+@media (pointer: coarse) {
+  [data-slot="map"] .maplibregl-ctrl-group button {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Phones: the credits button rides on top of the sheet */
+@media (max-width: 767px) {
+  [data-slot="map"] .maplibregl-ctrl-bottom-right {
+    bottom: min(var(--sheet-h, 0px), 62dvh);
+    transition: bottom 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
 /* Dark theme: invert MapLibre's dark SVG control icons so they read crisp on dark cards */
 .dark [data-slot="map"] .maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon,
 .dark [data-slot="map"] .maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon,

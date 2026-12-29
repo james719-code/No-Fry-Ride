@@ -165,7 +165,95 @@ body:has(.landing) {
   border: 1px solid rgba(15, 26, 56, 0.08);
 }
 
+/*
+ * Things slide into place as you scroll to them. The browser ties this to the scrollbar itself,
+ * so it needs no script; browsers without it simply show everything in place.
+ */
+html:has(.landing) {
+  scroll-behavior: smooth;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .slide-up,
+    .slide-left,
+    .slide-right {
+      animation: landing-slide-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry min(70%, 340px);
+    }
+
+    .slide-left {
+      animation-name: landing-slide-left;
+    }
+
+    .slide-right {
+      animation-name: landing-slide-right;
+    }
+
+    /* The hero sinks back a little as the page slides over it */
+    .hero-canvas-host,
+    .hero-copy {
+      animation: hero-sink linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100svh;
+    }
+
+    .hero-copy {
+      animation-name: hero-copy-away;
+      animation-range: 0 60svh;
+    }
+  }
+}
+
+@keyframes landing-slide-up {
+  from { opacity: 0; transform: translateY(70px); }
+}
+@keyframes landing-slide-left {
+  from { opacity: 0; transform: translateX(-70px); }
+}
+@keyframes landing-slide-right {
+  from { opacity: 0; transform: translateX(70px) scale(0.97); }
+}
+@keyframes hero-sink {
+  to { transform: translateY(8%); }
+}
+@keyframes hero-copy-away {
+  to { opacity: 0; transform: translateY(-40px); }
+}
+
+/* Phones: swipe through the trips sideways */
+@media (max-width: 767px) {
+  .landing-trip-strip {
+    display: flex;
+    gap: 1rem;
+    margin-inline: -1.25rem;
+    padding: 0.25rem 1.25rem 1.75rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1.25rem;
+    scrollbar-width: none;
+  }
+
+  .landing-trip-strip > * {
+    flex: 0 0 min(84%, 330px);
+    scroll-snap-align: start;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 767px) {
+  .landing-trip-strip {
+    margin-inline: -2rem;
+    padding-inline: 2rem;
+    scroll-padding-inline: 2rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html:has(.landing) {
+    scroll-behavior: auto;
+  }
+
   .landing * {
     animation: none !important;
     transition: none !important;

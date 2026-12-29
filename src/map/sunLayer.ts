@@ -1,9 +1,11 @@
 import type * as maplibregl from 'maplibre-gl'
 import type * as THREE from 'three'
-import { sunPosition } from '@/core/sun'
+import { sunPosition, sunVector } from '@/core/sun'
 import type { Sample, SunPosition, Vehicle, VehicleId } from '@/core/types'
 import { VEHICLES } from '@/core/vehicles'
 import { PH_OFFSET_MS } from '@/hooks/phTime'
+import type { BusSystem } from '@/landing/hero/bus'
+import { boxShadow } from './shadow'
 import type { MapTheme } from './style'
 
 export const SUN_LAYER_ID = 'vehicle-and-sun-3d'
@@ -14,6 +16,10 @@ const ARC_SAMPLE_STEP_MIN = 10
 const MAX_HOUR_DOTS = 24
 const DEFAULT_VEHICLE_TARGET_PX = 64
 const DEFAULT_DOME_TARGET_PX = 165
+/** Seen from just over the roof, the vehicle and its sun fill much more of the screen. */
+const CLOSE_VEHICLE_TARGET_PX = 300
+const CLOSE_DOME_TARGET_PX = 250
+const MAX_SHADOW_POINTS = 8
 
 // Unit-dome radii tuned against ~165 px dome radius:
 // arc diameter ~3.1 px, ray diameter ~4.1 px, hour dot diameter ~5.5 px.
@@ -69,6 +75,8 @@ export interface SunLayerController extends maplibregl.CustomLayerInterface {
   setSample(sample: Sample | null): void
   setVehicle(vehicleId: VehicleId): void
   setTheme(theme: MapTheme): void
+  /** Switches to the large, detailed vehicle for the roof view. */
+  setCloseUp(closeUp: boolean): void
   dispose(): void
 }
 
@@ -326,6 +334,37 @@ function buildVehicleMesh(
   return { group, totalLength }
 }
 
+/**
+ * Gives a detailed model plain matte paint. Its metal and gloss need a sky to reflect, which the
+ * map does not have, and without one they turn grey.
+ */
+function paintForMap(Three: typeof THREE, root: THREE.Object3D): void {
+  const painted = new Map<THREE.Material, THREE.Material>()
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh
+    if (!mesh.isMesh) return
+    const shiny = mesh.material as THREE.MeshStandardMaterial
+    let matte = painted.get(shiny)
+    if (!matte) {
+      matte = new Three.MeshLambertMaterial({
+        name: shiny.name,
+        color: shiny.color,
+        map: shiny.map,
+        vertexColors: shiny.vertexColors,
+        side: shiny.side,
+        transparent: shiny.transparent,
+        opacity: shiny.opacity,
+        depthWrite: shiny.depthWrite,
+        emissive: shiny.color,
+        emissiveMap: shiny.map,
+        emissiveIntensity: 0.3,
+      })
+      painted.set(shiny, matte)
+    }
+    mesh.material = matte
+  })
+}
+
 /** Computes the sun arc points (above horizon) and daytime hour dot positions for the PH day. */
 function computeDayArcData(
   timeMs: number,
@@ -417,6 +456,13 @@ export function createSunLayer(
   let currentTheme: MapTheme = initial.theme
   let cachedArcKey = ''
   let disposed = false
+  let closeUp = false
+  /** 0 is the normal size and 1 the close-up size; it glides between them. */
+  let closeness = 0
+
+  let shadowMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null
+  let detailedBus: BusSystem | null = null
+  let busRequested = false
 
   // Pre-allocated math objects so render() performs zero heap allocations per frame
   const modelMatrix = new Three.Matrix4()
@@ -424,6 +470,55 @@ export function createSunLayer(
   const upAxis = new Three.Vector3(0, 1, 0)
   const sunDirVec = new Three.Vector3()
   const rayQuat = new Three.Quaternion()
+
+  /** The Blender bus from the home page is only worth loading when the map is close enough to see it. */
+  function syncDetailedBus(): void {
+    const wanted = closeUp && currentVehicleId === 'bus'
+    if (wanted && !busRequested) {
+      busRequested = true
+      import('@/landing/hero/bus')
+        .then(({ loadProvincialBus }) => loadProvincialBus(Three))
+        .then((bus) => {
+          if (disposed || !vehicleRoot) {
+            bus.dispose()
+            return
+          }
+          paintForMap(Three, bus.group)
+          detailedBus = bus
+          vehicleRoot.add(bus.group)
+          syncDetailedBus()
+          mapRef?.triggerRepaint()
+        })
+        .catch(() => {
+          // The simple bus stays; it shows the same thing.
+        })
+    }
+    if (detailedBus) detailedBus.group.visible = wanted
+    if (activeVehicleMesh) activeVehicleMesh.visible = !(wanted && detailedBus)
+  }
+
+  function updateShadow(sample: Sample, sun: SunPosition): void {
+    if (!shadowMesh) return
+    const vehicle = VEHICLES[currentVehicleId]
+    const outline =
+      closeUp && (sample.openSky ?? 1) > 0
+        ? boxShadow(
+            {
+              width: vehicle.width,
+              front: activeVehicleLength / 2,
+              back: activeVehicleLength / 2,
+              height: vehicle.height + 0.5,
+            },
+            sunVector(sun, sample.heading),
+          )
+        : []
+    shadowMesh.visible = outline.length >= 3
+    if (!shadowMesh.visible) return
+    const position = shadowMesh.geometry.getAttribute('position') as THREE.BufferAttribute
+    outline.forEach(([right, forward], i) => position.setXYZ(i, right, 0.03, -forward))
+    position.needsUpdate = true
+    shadowMesh.geometry.setDrawRange(0, (outline.length - 2) * 3)
+  }
 
   function rebuildVehicle(): void {
     if (!vehicleRoot) return
@@ -436,6 +531,7 @@ export function createSunLayer(
     activeVehicleMesh = built.group
     activeVehicleLength = built.totalLength
     vehicleRoot.add(activeVehicleMesh)
+    syncDetailedBus()
   }
 
   function applyThemeColors(): void {
@@ -495,6 +591,10 @@ export function createSunLayer(
   function cleanup(): void {
     if (disposed) return
     disposed = true
+    detailedBus?.dispose()
+    detailedBus = null
+    busRequested = false
+    shadowMesh = null
 
     if (scene) {
       disposeObjectTree(scene)
@@ -547,6 +647,37 @@ export function createSunLayer(
       // Vehicle group (positioned at origin, rotated to heading, scaled with zoom)
       vehicleRoot = new Three.Group()
       scene.add(vehicleRoot)
+
+      // Shadow on the road. Drawn first, before the vehicle, and never cut up by bumpy terrain.
+      const shadowGeom = new Three.BufferGeometry()
+      shadowGeom.setAttribute(
+        'position',
+        new Three.BufferAttribute(new Float32Array(MAX_SHADOW_POINTS * 3), 3),
+      )
+      const fan: number[] = []
+      for (let i = 1; i < MAX_SHADOW_POINTS - 1; i++) fan.push(0, i, i + 1)
+      shadowGeom.setIndex(fan)
+      shadowMesh = new Three.Mesh(
+        shadowGeom,
+        new Three.MeshBasicMaterial({
+          color: 0x0f1a38,
+          opacity: 0.36,
+          side: Three.DoubleSide,
+          depthTest: false,
+          depthWrite: false,
+          // Blended by hand: marking it transparent would draw it after, and over, the vehicle
+          blending: Three.CustomBlending,
+          blendSrc: Three.SrcAlphaFactor,
+          blendDst: Three.OneMinusSrcAlphaFactor,
+          // Leave the canvas itself solid, or the page behind would shine through the shadow
+          blendSrcAlpha: Three.ZeroFactor,
+          blendDstAlpha: Three.OneFactor,
+        }),
+      )
+      shadowMesh.renderOrder = -1
+      shadowMesh.frustumCulled = false
+      shadowMesh.visible = false
+      vehicleRoot.add(shadowMesh)
       rebuildVehicle()
 
       // Unit-radius sun dome group (scaled each frame by domeRadius)
@@ -698,13 +829,26 @@ export function createSunLayer(
       const metersPerPixel = 1 / (meterScale * 512 * Math.pow(2, zoom))
 
       // Vehicle heading & zoom-adaptive scale (~64 px long on screen)
-      const vScale = computeVehicleScale(activeVehicleLength, metersPerPixel)
+      const { clientWidth, clientHeight } = mapRef.getContainer()
+      const goal = closeUp ? 1 : 0
+      if (closeness !== goal) {
+        closeness += (goal - closeness) * 0.12
+        if (Math.abs(goal - closeness) < 0.01) closeness = goal
+        else mapRef.triggerRepaint()
+      }
+      const vehiclePx =
+        DEFAULT_VEHICLE_TARGET_PX +
+        (Math.min(CLOSE_VEHICLE_TARGET_PX, clientWidth * 0.52, clientHeight * 0.42) - DEFAULT_VEHICLE_TARGET_PX) * closeness
+      const vScale = computeVehicleScale(activeVehicleLength, metersPerPixel, vehiclePx)
       vehicleRoot.scale.setScalar(vScale)
       vehicleRoot.rotation.set(0, -heading * DEG2RAD, 0)
 
       // Sun dome radius & day arc
-      const { clientWidth, clientHeight } = mapRef.getContainer()
-      const domePx = Math.min(DEFAULT_DOME_TARGET_PX, clientWidth * 0.36, clientHeight * 0.42)
+      const domePx = Math.min(
+        DEFAULT_DOME_TARGET_PX + (CLOSE_DOME_TARGET_PX - DEFAULT_DOME_TARGET_PX) * closeness,
+        clientWidth * 0.36,
+        clientHeight * (0.42 - 0.12 * closeness),
+      )
       const domeRadius = computeDomeRadius(metersPerPixel, domePx)
       domeRoot.scale.setScalar(domeRadius)
       updateArcIfNeeded(currentSample)
@@ -712,6 +856,7 @@ export function createSunLayer(
       // Sun position on unit dome
       const sun = sunPosition(timeMs, lng, lat)
       const isAboveHorizon = sun.elevation > 0
+      updateShadow(currentSample, sun)
 
       if (isAboveHorizon) {
         const [east, north, up] = sunOffset(sun, 1)
@@ -796,6 +941,13 @@ export function createSunLayer(
       if (currentTheme === theme) return
       currentTheme = theme
       applyThemeColors()
+      mapRef?.triggerRepaint()
+    },
+
+    setCloseUp(next: boolean): void {
+      if (closeUp === next) return
+      closeUp = next
+      syncDetailedBus()
       mapRef?.triggerRepaint()
     },
 

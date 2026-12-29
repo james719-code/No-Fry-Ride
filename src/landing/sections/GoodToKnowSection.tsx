@@ -6,7 +6,7 @@ export function GoodToKnowSection() {
     >
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
-          <div className="space-y-3 lg:col-span-4">
+          <div className="slide-left space-y-3 lg:col-span-4">
             <h2
               id="good-to-know-heading"
               className="landing-display text-[2.125rem] leading-[1.06] font-extrabold tracking-[-0.03em] text-white sm:text-[2.875rem]"
@@ -19,7 +19,7 @@ export function GoodToKnowSection() {
           </div>
 
           <dl className="grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2 lg:col-span-8">
-            <div className="border-t border-white/25 pt-4">
+            <div className="slide-up border-t border-white/25 pt-4">
               <dt className="landing-display text-xl font-bold tracking-tight text-white">
                 Bicol only
               </dt>
@@ -28,7 +28,7 @@ export function GoodToKnowSection() {
               </dd>
             </div>
 
-            <div className="border-t border-white/25 pt-4">
+            <div className="slide-up border-t border-white/25 pt-4">
               <dt className="landing-display text-xl font-bold tracking-tight text-white">
                 Clear sky only
               </dt>
@@ -37,7 +37,7 @@ export function GoodToKnowSection() {
               </dd>
             </div>
 
-            <div className="border-t border-white/25 pt-4">
+            <div className="slide-up border-t border-white/25 pt-4">
               <dt className="landing-display text-xl font-bold tracking-tight text-white">
                 Travel times are estimates
               </dt>
@@ -46,7 +46,7 @@ export function GoodToKnowSection() {
               </dd>
             </div>
 
-            <div className="border-t border-white/25 pt-4">
+            <div className="slide-up border-t border-white/25 pt-4">
               <dt className="landing-display text-xl font-bold tracking-tight text-white">
                 Stays on your device
               </dt>

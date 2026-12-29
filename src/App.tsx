@@ -1,12 +1,17 @@
-import { ArrowLeft } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Timeline } from '@/components/Timeline'
 import { TripPanel } from '@/components/TripPanel'
 import type { Place, Planner } from '@/core/api'
 import type { LngLat } from '@/core/types'
+import { useBottomSheet } from '@/hooks/useBottomSheet'
+import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { usePlayback } from '@/hooks/usePlayback'
 import { useTrip } from '@/hooks/useTrip'
 import { MapView } from '@/map/MapView'
+import { SunAngle } from '@/map/SunAngle'
+import { ViewSwitch } from '@/map/ViewSwitch'
+import { isChase, playbackRate, type MapInsets, type MapViewMode } from '@/map/views'
 import { loadPlaces } from '@/services/places'
 import { createWorkerPlanner } from '@/services/planner'
 
@@ -72,55 +77,141 @@ export default function App({
     [from, to, setFrom, setTo],
   )
 
-  return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground md:flex-row">
-      {/* Control panel: below map on mobile (<768px), 400px left column on desktop (>=768px) */}
-      <aside
-        aria-label="Trip planner controls"
-        className="relative order-2 flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border bg-background md:order-1 md:h-full md:w-[400px] md:flex-none md:border-t-0 md:border-r"
-      >
-        <TripPanel
-          trip={trip}
-          places={places}
-          placesLoading={placesLoading}
-          placesError={placesError}
-          subscribePlayback={playback.subscribe}
-          getExactIndex={playback.getExactIndex}
-        />
-      </aside>
+  const { plan } = trip
+  const isDesktop = useIsDesktop()
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const sheet = useBottomSheet(rootRef, plan ? 0.46 : 0.62)
+  const [isEditing, setIsEditing] = useState(false)
+  const [view, setView] = useState<MapViewMode>('route')
 
-      {/* Map area: on mobile (<768px) a strip on top, smaller until there is a trip to show; full-height right area on desktop (>=768px) */}
-      <main
-        aria-label="Route map"
-        className={`relative order-1 w-full shrink-0 bg-muted md:order-2 md:h-full md:flex-1 ${trip.plan ? 'h-[40%]' : 'h-[28%]'}`}
-      >
-        <div className="absolute top-2.5 left-2.5 z-10 md:hidden">
-          <a
-            href="/"
-            aria-label="Back to the No-Fry Ride home page"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Home
-          </a>
-        </div>
+  const { setRate } = playback
+  const distanceM = plan?.route.distanceM ?? 0
+  useEffect(() => {
+    setRate(playbackRate(view, distanceM))
+  }, [setRate, view, distanceM])
+
+  function chooseView(next: MapViewMode) {
+    setView(next)
+    // On a phone the moving views need the screen; the verdict stays in sight on the sheet
+    if (!isDesktop && next !== 'route') sheet.setSnap('peek')
+  }
+
+  function editFromBar() {
+    setIsEditing(true)
+    sheet.setSnap('full')
+  }
+
+  const hasTimeline = plan !== null && plan.samples.length > 0
+  const wide = isDesktop && window.innerWidth >= 1024
+  const insets: MapInsets = isDesktop
+    ? { top: 84, right: 72, bottom: 128, left: (wide ? 424 : 364) + 40 }
+    : { top: 76, right: 76, bottom: sheet.coveredPx + (hasTimeline ? 88 : 16), left: 32 }
+
+  return (
+    <div
+      ref={rootRef}
+      className="planner relative h-dvh w-full overflow-hidden bg-muted text-foreground"
+    >
+      <main aria-label="Route map" className="absolute inset-0">
         <MapView
-          plan={trip.plan}
+          plan={plan}
           seatId={activeSeatId}
           vehicleId={trip.vehicleId}
           index={playback.index}
           onPick={handleMapPick}
+          view={view}
+          onViewChange={setView}
+          insets={insets}
           start={from}
           end={to}
           subscribePlayback={playback.subscribe}
           getExactIndex={playback.getExactIndex}
         />
-        {trip.plan && trip.plan.samples.length > 0 && (
-          <div className="pointer-events-none absolute right-12 bottom-2 left-2 z-20 flex justify-center md:inset-x-3 md:bottom-8">
-            <Timeline plan={trip.plan} seatId={activeSeatId} playback={playback} />
+
+        {/* Phones: the way home, and the trip in a bar like a maps app */}
+        <div className="slide-in-top absolute inset-x-2.5 top-2.5 z-10 flex md:hidden">
+          <div className="flex min-w-0 items-center rounded-full bg-card shadow-[var(--float-shadow)]">
+            <a
+              href="/"
+              aria-label="Back to the No-Fry Ride home page"
+              className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <ArrowLeft className="size-5" aria-hidden="true" />
+              {!plan && 'Home'}
+            </a>
+            {plan && (
+              <button
+                type="button"
+                onClick={editFromBar}
+                aria-label="Change this trip"
+                className="flex h-12 min-w-0 items-center gap-2 rounded-full pr-5 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <span className="truncate">{from?.name}</span>
+                <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="truncate">{to?.name}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {plan && (
+          <div className="slide-in-top pointer-events-none absolute top-[68px] right-2.5 z-10 md:top-3 md:right-14">
+            <ViewSwitch view={view} onChange={chooseView} />
+          </div>
+        )}
+
+        {plan && isChase(view) && (
+          <div className="pointer-events-none absolute top-[68px] left-2.5 z-10 md:top-20 md:left-[calc(var(--panel-w)+24px)] lg:top-3">
+            <SunAngle
+              samples={plan.samples}
+              subscribePlayback={playback.subscribe}
+              getExactIndex={playback.getExactIndex}
+            />
+          </div>
+        )}
+
+        {hasTimeline && (
+          <div
+            className={`planner-timeline pointer-events-none absolute right-14 left-2.5 z-20 flex justify-center md:right-3 md:bottom-8 md:left-[calc(var(--panel-w)+24px)] ${
+              sheet.snap === 'full' ? 'max-md:invisible' : ''
+            }`}
+          >
+            <Timeline plan={plan} seatId={activeSeatId} playback={playback} />
           </div>
         )}
       </main>
+
+      {/* Phones: a sheet that slides up over the map. Wider screens: a floating panel. */}
+      <aside
+        aria-label="Trip planner controls"
+        onFocusCapture={(event) => {
+          // Typing needs the room the keyboard takes away
+          if (!isDesktop && (event.target as HTMLElement).role === 'combobox') sheet.setSnap('full')
+        }}
+        className="planner-panel absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-3xl bg-background shadow-[var(--float-shadow)] md:inset-x-auto md:top-3 md:bottom-auto md:left-3 md:w-[var(--panel-w)] md:rounded-2xl"
+      >
+        <button
+          type="button"
+          {...sheet.handle}
+          aria-expanded={sheet.snap === 'full'}
+          aria-label={sheet.snap === 'half' ? 'Show more of the trip' : 'Show the map and the trip'}
+          className="flex h-7 w-full shrink-0 cursor-grab touch-none items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring active:cursor-grabbing md:hidden"
+        >
+          <span className="h-1.5 w-11 rounded-full bg-input" />
+        </button>
+        <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <TripPanel
+            trip={trip}
+            places={places}
+            placesLoading={placesLoading}
+            placesError={placesError}
+            isEditing={isEditing}
+            onEditingChange={setIsEditing}
+            subscribePlayback={playback.subscribe}
+            getExactIndex={playback.getExactIndex}
+          />
+        </div>
+      </aside>
     </div>
   )
 }

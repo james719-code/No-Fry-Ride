@@ -3,10 +3,10 @@ import type { VehicleId } from '@/core/types'
 import { TRAFFIC_PRESETS } from '@/hooks/useTrip'
 
 const VEHICLE_OPTIONS: { id: VehicleId; label: string }[] = [
-  { id: 'car', label: 'Car' },
-  { id: 'van', label: 'Van' },
-  { id: 'jeepney', label: 'Jeepney' },
   { id: 'bus', label: 'Bus' },
+  { id: 'jeepney', label: 'Jeepney' },
+  { id: 'van', label: 'Van' },
+  { id: 'car', label: 'Car' },
 ]
 
 function nearestTrafficKey(traffic: number): string {

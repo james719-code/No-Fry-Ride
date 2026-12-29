@@ -72,6 +72,7 @@ test('a small phone gets a long time slider and no empty space below the planner
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('/plan/')
   await expect(page.getByRole('heading', { name: 'Where are you headed?' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Bus', exact: true })).toBeChecked()
   await page.goto('/plan/?from=Naga%20City&to=Caramoan&vehicle=bus')
   const slider = page.getByRole('slider', { name: 'Trip timeline' })
   await expect(slider).toBeVisible()
@@ -97,6 +98,49 @@ test('Mayon hides the late sun between Legazpi and Tabaco', async ({ page }) => 
   }
   await expect(hidden).toBeVisible()
   await page.screenshot({ path: 'test-results/mountain.png' })
+})
+
+test('the roof view shows the sun angle until the map is moved by hand', async ({ page }) => {
+  const seen = watch(page)
+  await page.goto('/plan/?from=Naga%20City&to=Caramoan&vehicle=bus')
+  const roof = page.getByRole('button', { name: 'Sun view from the roof' })
+  await expect(roof).toBeEnabled({ timeout: 20_000 })
+  await roof.click()
+  await expect(roof).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: 'Sun angle' })).toContainText(/high|Night/)
+  await page.waitForTimeout(2500)
+  await page.mouse.move(800, 400)
+  await page.mouse.down()
+  await page.mouse.move(700, 430, { steps: 5 })
+  await page.mouse.up()
+  await expect(roof).toHaveAttribute('aria-pressed', 'false')
+  expect(seen.errors).toEqual([])
+  expect(seen.outside).toEqual([])
+})
+
+test('the phone sheet slides between its heights', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/plan/?from=Naga%20City&to=Caramoan&vehicle=bus')
+  await expect(verdict(page)).toBeVisible()
+  const panel = page.getByRole('complementary', { name: 'Trip planner controls' })
+  const height = async () => Math.round((await panel.boundingBox())!.height)
+  await expect.poll(height).toBe(Math.round(844 * 0.46))
+  const drag = async (to: number) => {
+    const grip = (await panel.getByRole('button').first().boundingBox())!
+    await page.mouse.move(195, grip.y + 14)
+    await page.mouse.down()
+    await page.mouse.move(195, to, { steps: 12 })
+    await page.waitForTimeout(120)
+    await page.mouse.move(195, to)
+    await page.mouse.up()
+  }
+  await drag(90)
+  await expect.poll(height).toBe(Math.round(844 * 0.92))
+  await drag(700)
+  await expect.poll(height).toBe(156)
+  await page.getByRole('button', { name: 'Change this trip' }).click()
+  await expect.poll(height).toBe(Math.round(844 * 0.92))
+  await expect(page.getByRole('combobox').first()).toBeVisible()
 })
 
 test('missing road data gives a clear message', async ({ page }) => {

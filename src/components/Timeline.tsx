@@ -177,14 +177,14 @@ export function Timeline({ plan, seatId, playback }: TimelineProps) {
     <section
       aria-label="Trip playback timeline"
       onKeyDown={handleKeyDown}
-      className="pointer-events-auto flex w-full max-w-[640px] items-center gap-2 rounded-lg border border-border bg-card p-1.5 pr-3 text-card-foreground shadow-sm md:gap-3 md:px-3 md:py-2"
+      className="pointer-events-auto flex w-full max-w-[640px] items-center gap-2 rounded-2xl bg-card p-1.5 pr-3.5 text-card-foreground shadow-[var(--float-shadow)] md:gap-3 md:px-3 md:py-2"
     >
       <button
         type="button"
         onClick={playback.toggle}
         aria-label={playback.playing ? 'Pause trip playback' : 'Play trip playback'}
         aria-pressed={playback.playing}
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-secondary-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-secondary-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {playback.playing ? (
           <Pause className="size-4" aria-hidden="true" />

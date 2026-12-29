@@ -8,7 +8,7 @@ export function HowItWorksSection() {
       className="bg-[var(--landing-sky)] py-16 sm:py-24"
     >
       <div className="mx-auto max-w-[1240px] px-5 sm:px-8">
-        <div className="mb-12 max-w-2xl space-y-3 sm:mb-16">
+        <div className="slide-up mb-12 max-w-2xl space-y-3 sm:mb-16">
           <h2
             id="how-it-works-heading"
             className="landing-display text-[2.125rem] leading-[1.03] font-extrabold tracking-[-0.03em] text-[var(--landing-ink)] sm:text-[3.5rem]"
@@ -23,7 +23,7 @@ export function HowItWorksSection() {
         <div className="space-y-18 sm:space-y-24 lg:space-y-28">
           {/* Moment 1: Your route on real roads (copy left, large zoomed map crop right) */}
           <article className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
-            <div className="space-y-4 lg:col-span-4">
+            <div className="slide-left space-y-4 lg:col-span-4">
               <h3 className="landing-display text-balance text-[1.875rem] leading-[1.05] font-extrabold tracking-[-0.025em] text-[var(--landing-ink)] sm:text-[2.5rem]">
                 Your route on real roads
               </h3>
@@ -51,7 +51,7 @@ export function HowItWorksSection() {
               </div>
             </div>
 
-            <div className="lg:col-span-8">
+            <div className="slide-right lg:col-span-8">
               <div className="landing-media-frame overflow-hidden rounded-3xl bg-[var(--landing-sky-deep)]">
                 {/* Close crop on the winding orange-to-teal road bends, vehicle, and sun arc */}
                 <img
@@ -69,11 +69,11 @@ export function HowItWorksSection() {
 
           {/* Moment 2: The sun's position minute by minute (real sun chart left, copy right) */}
           <article className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
-            <div className="order-2 lg:order-1 lg:col-span-7">
+            <div className="slide-left order-2 lg:order-1 lg:col-span-7">
               <SunPathChart />
             </div>
 
-            <div className="order-1 space-y-4 lg:order-2 lg:col-span-5">
+            <div className="slide-right order-1 space-y-4 lg:order-2 lg:col-span-5">
               <h3 className="landing-display text-balance text-[1.875rem] leading-[1.05] font-extrabold tracking-[-0.025em] text-[var(--landing-ink)] sm:text-[2.5rem]">
                 The sun&apos;s position minute by minute
               </h3>
@@ -88,7 +88,7 @@ export function HowItWorksSection() {
 
           {/* Moment 3: Your seat and its windows (copy left, large bus interior overlapped by seat map right) */}
           <article className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-10">
-            <div className="space-y-4 lg:col-span-4">
+            <div className="slide-left space-y-4 lg:col-span-4">
               <h3 className="landing-display text-balance text-[1.875rem] leading-[1.05] font-extrabold tracking-[-0.025em] text-[var(--landing-ink)] sm:text-[2.5rem]">
                 Your seat and its windows
               </h3>
@@ -100,7 +100,7 @@ export function HowItWorksSection() {
               </p>
             </div>
 
-            <div className="lg:col-span-8">
+            <div className="slide-right lg:col-span-8">
               <div className="relative pb-14 sm:pr-14 sm:pb-8 lg:pr-18">
                 <div className="landing-media-frame overflow-hidden rounded-3xl bg-white">
                   <img
