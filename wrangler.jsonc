@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "no-fry-ride",
+  "compatibility_date": "2026-12-01",
+  // Files only, no Worker script: requests for them are free and are not counted.
+  "assets": { "directory": "./dist" }
+}
