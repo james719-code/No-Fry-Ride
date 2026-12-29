@@ -8,7 +8,7 @@ import { POPULAR_TRIPS, buildTripUrl } from '../../src/landing/popularTrips'
 import {
   MAX_MINUTES,
   MIN_MINUTES,
-  evaluateJeepneyDemo,
+  evaluateBusDemo,
   formatTimeLabel,
   skyPaletteForMinutes,
 } from '../../src/landing/sunModel'
@@ -30,24 +30,24 @@ function contrastRatio(a: string, b: string): number {
   return (l1 + 0.05) / (l2 + 0.05)
 }
 
-describe('evaluateJeepneyDemo advice line (Naga, 21 March)', () => {
-  it('recommends the left bench at 8 AM driving north', () => {
-    const state = evaluateJeepneyDemo(8 * 60, 'north')
+describe('evaluateBusDemo advice line (Naga, 21 March)', () => {
+  it('recommends the left side at 8 AM driving north', () => {
+    const state = evaluateBusDemo(8 * 60, 'north')
     expect(state.side).toBe('left')
     expect(state.leftAvg).toBeLessThan(state.rightAvg)
     expect(state.adviceLine).toBe('8 AM, driving north: sit on the left.')
   })
 
-  it('recommends the right bench at 8 AM driving south', () => {
-    const state = evaluateJeepneyDemo(8 * 60, 'south')
+  it('recommends the right side at 8 AM driving south', () => {
+    const state = evaluateBusDemo(8 * 60, 'south')
     expect(state.side).toBe('right')
     expect(state.rightAvg).toBeLessThan(state.leftAvg)
     expect(state.adviceLine).toBe('8 AM, driving south: sit on the right.')
   })
 
   it('says either side at noon regardless of direction', () => {
-    const north = evaluateJeepneyDemo(12 * 60, 'north')
-    const south = evaluateJeepneyDemo(12 * 60, 'south')
+    const north = evaluateBusDemo(12 * 60, 'north')
+    const south = evaluateBusDemo(12 * 60, 'south')
     expect(north.side).toBe('either')
     expect(south.side).toBe('either')
     expect(north.adviceLine).toBe('12 PM, driving north: either side.')
@@ -55,16 +55,16 @@ describe('evaluateJeepneyDemo advice line (Naga, 21 March)', () => {
   })
 
   it('flips sides in the afternoon (3 PM)', () => {
-    expect(evaluateJeepneyDemo(15 * 60, 'north').side).toBe('right')
-    expect(evaluateJeepneyDemo(15 * 60, 'south').side).toBe('left')
+    expect(evaluateBusDemo(15 * 60, 'north').side).toBe('right')
+    expect(evaluateBusDemo(15 * 60, 'south').side).toBe('left')
   })
 
-  it('computes bounded seat exposure for all 16 bench seats across 6 AM to 6 PM', () => {
+  it('computes bounded seat exposure for all passenger seats across 6 AM to 6 PM', () => {
     for (let m = MIN_MINUTES; m <= MAX_MINUTES; m += 30) {
       for (const dir of ['north', 'south'] as const) {
-        const state = evaluateJeepneyDemo(m, dir)
-        expect(state.leftSeats).toHaveLength(8)
-        expect(state.rightSeats).toHaveLength(8)
+        const state = evaluateBusDemo(m, dir)
+        expect(state.leftSeats.length).toBeGreaterThan(0)
+        expect(state.rightSeats.length).toBeGreaterThan(0)
         for (const s of [...state.leftSeats, ...state.rightSeats]) {
           expect(s.exposure).toBeGreaterThanOrEqual(0)
           expect(s.exposure).toBeLessThanOrEqual(1)
@@ -82,12 +82,11 @@ describe('evaluateJeepneyDemo advice line (Naga, 21 March)', () => {
 })
 
 describe('sky band contrast', () => {
-  it('keeps top hero sky bands at least 4.5:1 against warm cream across the whole day', () => {
-    const cream = '#FBF4E4'
+  it('keeps hero sky scrim at least 4.5:1 against white text across the whole day', () => {
+    const white = '#FFFFFF'
     for (let m = MIN_MINUTES; m <= MAX_MINUTES; m += 15) {
       const sky = skyPaletteForMinutes(m)
-      expect(contrastRatio(cream, sky.bands[0])).toBeGreaterThanOrEqual(4.5)
-      expect(contrastRatio(cream, sky.bands[1])).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(white, sky.scrimColor)).toBeGreaterThanOrEqual(4.5)
     }
   })
 })
@@ -135,22 +134,33 @@ describe('Landing page markup', () => {
     expect(html).toContain('8 AM, driving north: sit on the left.')
   })
 
-  it('renders all four encoded ticket links without prices or travel times', () => {
+  it('renders all four encoded trip links with real map images and no prices or travel times', () => {
     for (const trip of POPULAR_TRIPS) {
       const encodedHref = buildTripUrl(trip).replaceAll('&', '&amp;')
       expect(html).toContain(`href="${encodedHref}"`)
+      expect(html).toContain(`src="${trip.image}"`)
     }
     expect(html).not.toMatch(/₱|PHP|\b\d+\s*(?:hr|hrs|hour|hours|min|mins)\b/i)
   })
 
-  it('renders how it works, good to know, and required map credits', () => {
+  it('renders how it works with real product visuals and the Naga sun path chart', () => {
     expect(html).toContain('Your route on real roads')
     expect(html).toContain('position minute by minute')
     expect(html).toContain('Your seat and its windows')
 
+    expect(html).toContain('21 March')
+    expect(html).toContain('21 December')
+    expect(html).toContain('/landing/inside-bus.webp')
+    expect(html).toContain('/landing/seat-map.webp')
+  })
+
+  it('renders good to know, closing band, and required map credits', () => {
     expect(html).toContain('Bicol only')
     expect(html).toContain('clouds, trees, window tint, or live traffic')
+    expect(html).toContain('Travel times are estimates')
     expect(html).toContain('Nothing you type leaves your device.')
+
+    expect(html).toContain('Know your seat before you board.')
 
     expect(html).toContain('OpenStreetMap contributors')
     expect(html).toContain('Protomaps')
@@ -158,8 +168,14 @@ describe('Landing page markup', () => {
     expect(html).toContain('geoBoundaries')
   })
 
-  it('uses flat screen-print bands with zero SVG gradients', () => {
-    expect(html).not.toContain('linearGradient')
-    expect(html).not.toContain('radialGradient')
+  it('loads all landing product pictures lazily with explicit dimensions', () => {
+    const imgTags = html.match(/<img\b[^>]*>/g) ?? []
+    expect(imgTags.length).toBeGreaterThanOrEqual(7)
+    for (const tag of imgTags) {
+      expect(tag).toContain('loading="lazy"')
+      expect(tag).toMatch(/\bwidth="\d+"/)
+      expect(tag).toMatch(/\bheight="\d+"/)
+      expect(tag).toMatch(/\balt="[^"]+"/)
+    }
   })
 })

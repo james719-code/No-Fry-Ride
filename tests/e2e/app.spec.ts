@@ -78,7 +78,7 @@ for (const width of [1280, 375]) {
   test(`you can go between the home page and the planner at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 812 })
     await page.goto('/')
-    await page.getByRole('link', { name: 'Plan a trip' }).click()
+    await page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'Plan a trip' }).click()
     await expect(page).toHaveURL(/\/plan\/$/)
     await page.screenshot({ path: `test-results/nav-plan-${width}.png` })
     await page.getByRole('link', { name: /^Home$|home page$/ }).filter({ visible: true }).click()

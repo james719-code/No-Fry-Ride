@@ -8,6 +8,13 @@ export interface PopularTrip {
   vehicleLabel: string
   corridor: string
   tone: 'cobalt' | 'mango' | 'chili' | 'leaf'
+  image: string
+  imageWidth: number
+  imageHeight: number
+  /** Enlarges the picture around a point so the route fills a small card. */
+  crop?: { scale: number; origin: string }
+  alt: string
+  featured?: boolean
 }
 
 /**
@@ -23,6 +30,11 @@ export const POPULAR_TRIPS: readonly PopularTrip[] = [
     vehicleLabel: 'Provincial Bus',
     corridor: 'Camarines Sur to Albay',
     tone: 'cobalt',
+    image: '/landing/trip-naga-legazpi.webp',
+    imageWidth: 1500,
+    imageHeight: 930,
+    crop: { scale: 1.45, origin: '45% 30%' },
+    alt: '3D terrain map of the bus route from Naga City to Legazpi City past Mount Mayon, coloured by direct sun and shade with the sun arc above Naga',
   },
   {
     id: 'daet-naga',
@@ -32,6 +44,11 @@ export const POPULAR_TRIPS: readonly PopularTrip[] = [
     vehicleLabel: 'Commuter Van',
     corridor: 'Camarines Norte to Camarines Sur',
     tone: 'mango',
+    image: '/landing/trip-daet-naga.webp',
+    imageWidth: 1500,
+    imageHeight: 930,
+    crop: { scale: 1.7, origin: '49% 26%' },
+    alt: '3D terrain map of the commuter van route from Daet to Naga City, showing sunlit orange stretches and shaded teal stretches with the sun arc above Daet',
   },
   {
     id: 'legazpi-sorsogon',
@@ -41,6 +58,11 @@ export const POPULAR_TRIPS: readonly PopularTrip[] = [
     vehicleLabel: 'Jeepney',
     corridor: 'Albay to Sorsogon',
     tone: 'chili',
+    image: '/landing/trip-legazpi-sorsogon.webp',
+    imageWidth: 1500,
+    imageHeight: 930,
+    crop: { scale: 1.35, origin: '50% 20%' },
+    alt: '3D terrain map of the jeepney route from Legazpi City to Sorsogon City, curving from sunlit orange hills onto shaded teal coastal roads',
   },
   {
     id: 'naga-caramoan',
@@ -50,6 +72,11 @@ export const POPULAR_TRIPS: readonly PopularTrip[] = [
     vehicleLabel: 'Provincial Bus',
     corridor: 'Florencia and MRR',
     tone: 'leaf',
+    image: '/landing/trip-naga-caramoan.webp',
+    imageWidth: 1500,
+    imageHeight: 930,
+    alt: '3D terrain map of the provincial bus route from Naga City across the Caramoan peninsula, showing the sun arc over Naga and the road coloured from sun to shade',
+    featured: true,
   },
 ] as const
 

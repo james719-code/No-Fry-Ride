@@ -11,46 +11,75 @@ export const NAGA_LAT = 13.61917
 export const DEMO_DATE_ISO = '2026-03-21'
 export const MIN_MINUTES = 6 * 60 // 6:00 AM
 export const MAX_MINUTES = 18 * 60 // 6:00 PM
+export const INTRO_START_MINUTES = 6 * 60 + 30 // 6:30 AM
 export const DEFAULT_MINUTES = 8 * 60 // 8:00 AM
 
-/** Difference below which left and right benches are treated as equal. */
+/** Difference below which left and right sides are treated as equal. */
 export const EQUAL_EXPOSURE_EPSILON = 0.05
 
-export type DriveDirection = 'north' | 'south'
-export type SideRecommendation = 'left' | 'right' | 'either'
+/** When even the better side is this sunny, low sun is crossing the whole bus and no side is shady. */
+export const BOTH_SUNNY_EXPOSURE = 0.6
 
-export interface BenchSeatExposure {
+export type DriveDirection = 'north' | 'south'
+export type SideRecommendation = 'left' | 'right' | 'either' | 'both-sunny'
+export type ExposureStep = 1 | 2 | 3 | 4 | 5
+
+/** Planner's 5-step shade-to-sun scale (--exposure-1..5, teal in shade to orange in sun). */
+export const EXPOSURE_STEP_COLORS: Record<ExposureStep, string> = {
+  1: '#156E7D',
+  2: '#5BA8B3',
+  3: '#F5E58C',
+  4: '#F0B43C',
+  5: '#D97B12',
+}
+
+export interface SeatExposureEntry {
   seat: Seat
   exposure: number
+  step: ExposureStep
 }
 
 export interface SkyPalette {
   phase: 'dawn' | 'morning' | 'noon' | 'afternoon' | 'sunset'
-  /** Four flat horizontal poster sky bands from top to horizon. No gradients. */
-  bands: readonly [string, string, string, string]
-  /** Crisp sun disc colour. */
-  sunDisc: string
-  /** Crisp sun ray accent colour. */
-  sunRay: string
-  /** Flat lit facet colour on Mayon's sunlit slope. */
-  mayonLit: string
-  /** Flat shaded body colour for Mayon's cone. */
-  mayonShade: string
-  /** Flat far rice field band colour. */
-  fieldFar: string
-  /** Flat near rice field band colour. */
-  fieldNear: string
+  /** Top zenith sky colour. */
+  zenith: string
+  /** Mid-sky gradient stop. */
+  midSky: string
+  /** Warm horizon colour. */
+  horizon: string
+  /** Directional sunlight colour. */
+  sunColor: string
+  /** Solar glow / corona tint around the sun disc. */
+  sunGlow: string
+  /** Aerial depth & height fog colour. */
+  fogColor: string
+  /** Hemisphere sky bounce light. */
+  hemiSky: string
+  /** Hemisphere ground bounce light. */
+  hemiGround: string
+  /** Deep sky-toned scrim backing for text contrast (>= 4.5:1 against white/cream). */
+  scrimColor: string
+  /** Sunlit side of procedural clouds. */
+  cloudLight: string
+  /** Shaded belly of procedural clouds. */
+  cloudShadow: string
+  /** Directional sun intensity. */
+  sunIntensity: number
+  /** Hemisphere ambient intensity. */
+  hemiIntensity: number
+  /** ACES tone mapping exposure. */
+  toneExposure: number
 }
 
-export interface JeepneyDemoState {
+export interface BusDemoState {
   minutes: number
   direction: DriveDirection
   heading: number
   sun: SunPosition
   sunDir: Vec3
-  leftSeats: BenchSeatExposure[]
-  rightSeats: BenchSeatExposure[]
-  frontSeats: BenchSeatExposure[]
+  seats: SeatExposureEntry[]
+  leftSeats: SeatExposureEntry[]
+  rightSeats: SeatExposureEntry[]
   leftAvg: number
   rightAvg: number
   side: SideRecommendation
@@ -59,15 +88,218 @@ export interface JeepneyDemoState {
   sky: SkyPalette
 }
 
-const JEEPNEY = VEHICLES.jeepney
-const LEFT_BENCH_SEATS = JEEPNEY.seats.filter((s) => s.id.startsWith('L'))
-const RIGHT_BENCH_SEATS = JEEPNEY.seats.filter((s) => s.id.startsWith('R'))
-const FRONT_BENCH_SEATS = JEEPNEY.seats.filter((s) => s.id.startsWith('1'))
+const BUS = VEHICLES.bus
+
+interface SkyKeyframe {
+  minutes: number
+  zenith: string
+  midSky: string
+  horizon: string
+  sunColor: string
+  sunGlow: string
+  fogColor: string
+  hemiSky: string
+  hemiGround: string
+  scrimColor: string
+  cloudLight: string
+  cloudShadow: string
+  sunIntensity: number
+  hemiIntensity: number
+  toneExposure: number
+}
+
+const SKY_KEYFRAMES: readonly SkyKeyframe[] = [
+  // 6:00 AM — tropical dawn: deep plum-indigo zenith, coral-peach horizon
+  {
+    minutes: 360,
+    zenith: '#1B2D5E',
+    midSky: '#7A5980',
+    horizon: '#F6A876',
+    sunColor: '#FFB36B',
+    sunGlow: '#FFD39A',
+    fogColor: '#E8A886',
+    hemiSky: '#F2B89A',
+    hemiGround: '#3E4A2E',
+    scrimColor: '#131D3B',
+    cloudLight: '#FFCCA0',
+    cloudShadow: '#644A72',
+    sunIntensity: 1.9,
+    hemiIntensity: 0.72,
+    toneExposure: 1.08,
+  },
+  // 6:30 AM — golden peach sunrise
+  {
+    minutes: 390,
+    zenith: '#1E4688',
+    midSky: '#7A8BC2',
+    horizon: '#FFC28A',
+    sunColor: '#FFC478',
+    sunGlow: '#FFE1A8',
+    fogColor: '#ECC19B',
+    hemiSky: '#F6CFAF',
+    hemiGround: '#4A5D30',
+    scrimColor: '#13274D',
+    cloudLight: '#FFE0B8',
+    cloudShadow: '#6D6D94',
+    sunIntensity: 2.55,
+    hemiIntensity: 0.85,
+    toneExposure: 1.1,
+  },
+  // 8:00 AM — warm saturated tropical morning (clear cerulean + sunlit warmth)
+  {
+    minutes: 480,
+    zenith: '#1462C4',
+    midSky: '#4DA6EE',
+    horizon: '#F6E6C6',
+    sunColor: '#FFF0C2',
+    sunGlow: '#FFE8A8',
+    fogColor: '#D6E8F2',
+    hemiSky: '#A8D8FC',
+    hemiGround: '#6B883C',
+    scrimColor: '#0E3369',
+    cloudLight: '#FFFDF4',
+    cloudShadow: '#8CB4DB',
+    sunIntensity: 3.45,
+    hemiIntensity: 1.22,
+    toneExposure: 1.14,
+  },
+  // 10:30 AM — vibrant high tropical day
+  {
+    minutes: 630,
+    zenith: '#0E5AC0',
+    midSky: '#3A98EC',
+    horizon: '#CCE8FA',
+    sunColor: '#FFF7DF',
+    sunGlow: '#FFF9DF',
+    fogColor: '#C2E3F7',
+    hemiSky: '#9CD4FC',
+    hemiGround: '#6E8E3E',
+    scrimColor: '#0D2F64',
+    cloudLight: '#FFFFFF',
+    cloudShadow: '#8AB2D9',
+    sunIntensity: 3.65,
+    hemiIntensity: 1.28,
+    toneExposure: 1.12,
+  },
+  // 12:00 PM — high cobalt noon
+  {
+    minutes: 720,
+    zenith: '#0B53B6',
+    midSky: '#3290E8',
+    horizon: '#C2E3FA',
+    sunColor: '#FFFBF0',
+    sunGlow: '#FFFFF0',
+    fogColor: '#BAE0F6',
+    hemiSky: '#96D0FA',
+    hemiGround: '#709040',
+    scrimColor: '#0B2C5E',
+    cloudLight: '#FFFFFF',
+    cloudShadow: '#84AFD8',
+    sunIntensity: 3.75,
+    hemiIntensity: 1.32,
+    toneExposure: 1.1,
+  },
+  // 3:00 PM — warm tropical afternoon
+  {
+    minutes: 900,
+    zenith: '#1655AA',
+    midSky: '#4990D6',
+    horizon: '#DFDFCC',
+    sunColor: '#FFE8B8',
+    sunGlow: '#FFF0C6',
+    fogColor: '#C9D8DB',
+    hemiSky: '#A6CBE8',
+    hemiGround: '#5D6E33',
+    scrimColor: '#103060',
+    cloudLight: '#FFF7E4',
+    cloudShadow: '#7A96BA',
+    sunIntensity: 3.1,
+    hemiIntensity: 0.98,
+    toneExposure: 1.1,
+  },
+  // 5:00 PM — deep gold & violet dusk
+  {
+    minutes: 1020,
+    zenith: '#27265E',
+    midSky: '#8D4D7C',
+    horizon: '#F79D4C',
+    sunColor: '#FFA14A',
+    sunGlow: '#FFD078',
+    fogColor: '#DE8F63',
+    hemiSky: '#D88D88',
+    hemiGround: '#4B4429',
+    scrimColor: '#19193D',
+    cloudLight: '#FFB96E',
+    cloudShadow: '#543A68',
+    sunIntensity: 2.45,
+    hemiIntensity: 0.78,
+    toneExposure: 1.12,
+  },
+  // 6:00 PM — rich amber-violet sunset twilight
+  {
+    minutes: 1080,
+    zenith: '#1A1742',
+    midSky: '#682D63',
+    horizon: '#E86E3C',
+    sunColor: '#FF7D38',
+    sunGlow: '#FFB85C',
+    fogColor: '#B56358',
+    hemiSky: '#A86274',
+    hemiGround: '#322D24',
+    scrimColor: '#121030',
+    cloudLight: '#FF9757',
+    cloudShadow: '#3D2652',
+    sunIntensity: 1.55,
+    hemiIntensity: 0.58,
+    toneExposure: 1.06,
+  },
+]
+
+function parseHex(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '')
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ]
+}
+
+function toHex(r: number, g: number, b: number): string {
+  const clampByte = (v: number) => Math.max(0, Math.min(255, Math.round(v)))
+  return (
+    '#' +
+    [clampByte(r), clampByte(g), clampByte(b)]
+      .map((n) => n.toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  )
+}
+
+function lerpHex(a: string, b: string, t: number): string {
+  const [ar, ag, ab] = parseHex(a)
+  const [br, bg, bb] = parseHex(b)
+  return toHex(ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t)
+}
+
+function lerpNum(a: number, b: number, t: number): number {
+  return a + (b - a) * t
+}
 
 /** Clamps minutes to the 6:00 AM – 6:00 PM range. */
 export function clampMinutes(minutes: number): number {
   if (!Number.isFinite(minutes)) return DEFAULT_MINUTES
   return Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, Math.round(minutes)))
+}
+
+/** Parses an optional `?t=<hours>` query param (e.g. `?t=6.5`, `?t=12`, `?t=17`) into clamped minutes. */
+export function parseTimeQueryParam(search: string): number | null {
+  if (!search) return null
+  const params = new URLSearchParams(search)
+  const raw = params.get('t')
+  if (raw === null || raw.trim() === '') return null
+  const hours = Number(raw)
+  if (!Number.isFinite(hours)) return null
+  return clampMinutes(hours * 60)
 }
 
 /** Converts minutes since midnight in PHT (UTC+8) on 21 March to UTC epoch ms. */
@@ -91,76 +323,67 @@ export function formatTimeLabel(minutes: number): string {
   return `${hour12}:${String(mm).padStart(2, '0')} ${period}`
 }
 
-/** Returns the flat screen-printed sky band palette for a given time of day. */
+/** Maps a 0..1 seat exposure fraction onto the planner's 5-step scale (1 = shade, 5 = full sun). */
+export function exposureStepIndex(exposure: number): ExposureStep {
+  if (!Number.isFinite(exposure) || exposure <= 0.05) return 1
+  if (exposure <= 0.25) return 2
+  if (exposure <= 0.5) return 3
+  if (exposure <= 0.75) return 4
+  return 5
+}
+
+/** Maps a 0..1 seat exposure fraction onto `--exposure-1..5` (teal in shade to orange in sun). */
+export function exposureSeatColor(exposure: number): string {
+  return EXPOSURE_STEP_COLORS[exposureStepIndex(exposure)]
+}
+
+/** Converts vehicle-frame sun vector [right, forward, up] to Three.js world [right, up, -forward]. */
+export function sunDirectionThree(sunDir: Vec3): [number, number, number] {
+  return [sunDir[0], sunDir[2], -sunDir[1]]
+}
+
+/** Smoothly interpolated tropical sky & lighting palette across 6:00 AM – 6:00 PM. */
 export function skyPaletteForMinutes(minutes: number): SkyPalette {
   const m = clampMinutes(minutes)
 
-  // Dawn: 6:00 AM – 7:15 AM (hibiscus pink dawn bands)
-  if (m < 7 * 60 + 15) {
-    return {
-      phase: 'dawn',
-      bands: ['#5B1A4A', '#B81F5B', '#F5B818', '#FBF4E4'],
-      sunDisc: '#F5B818',
-      sunRay: '#FBF4E4',
-      mayonLit: '#F5B818',
-      mayonShade: '#36164A',
-      fieldFar: '#1E663A',
-      fieldNear: '#197038',
+  let phase: SkyPalette['phase'] = 'morning'
+  if (m < 7 * 60 + 15) phase = 'dawn'
+  else if (m < 10 * 60 + 15) phase = 'morning'
+  else if (m < 14 * 60 + 15) phase = 'noon'
+  else if (m < 16 * 60 + 30) phase = 'afternoon'
+  else phase = 'sunset'
+
+  let k0 = SKY_KEYFRAMES[0]
+  let k1 = SKY_KEYFRAMES[SKY_KEYFRAMES.length - 1]
+  for (let i = 0; i < SKY_KEYFRAMES.length - 1; i++) {
+    if (m >= SKY_KEYFRAMES[i].minutes && m <= SKY_KEYFRAMES[i + 1].minutes) {
+      k0 = SKY_KEYFRAMES[i]
+      k1 = SKY_KEYFRAMES[i + 1]
+      break
     }
   }
 
-  // Morning: 7:15 AM – 10:15 AM (bright cobalt rising sky)
-  if (m < 10 * 60 + 15) {
-    return {
-      phase: 'morning',
-      bands: ['#1741A8', '#2458CC', '#6BA4E8', '#FBF4E4'],
-      sunDisc: '#F5B818',
-      sunRay: '#FBF4E4',
-      mayonLit: '#7BB6F0',
-      mayonShade: '#13317D',
-      fieldFar: '#278747',
-      fieldNear: '#197038',
-    }
-  }
+  const span = Math.max(1, k1.minutes - k0.minutes)
+  const rawT = Math.max(0, Math.min(1, (m - k0.minutes) / span))
+  // Smoothstep for gentle atmospheric transitions
+  const t = rawT * rawT * (3 - 2 * rawT)
 
-  // Cobalt Noon: 10:15 AM – 2:15 PM (full-strength cobalt bands)
-  if (m < 14 * 60 + 15) {
-    return {
-      phase: 'noon',
-      bands: ['#123694', '#1741A8', '#2B62D6', '#7BB6F0'],
-      sunDisc: '#F5B818',
-      sunRay: '#FBF4E4',
-      mayonLit: '#4B82E6',
-      mayonShade: '#12307A',
-      fieldFar: '#2B8E4A',
-      fieldNear: '#197038',
-    }
-  }
-
-  // Afternoon: 2:15 PM – 4:30 PM (cobalt warming to mango horizon)
-  if (m < 16 * 60 + 30) {
-    return {
-      phase: 'afternoon',
-      bands: ['#1741A8', '#2857BF', '#F5B818', '#FBF4E4'],
-      sunDisc: '#F5B818',
-      sunRay: '#FBF4E4',
-      mayonLit: '#F5B818',
-      mayonShade: '#15317A',
-      fieldFar: '#267D42',
-      fieldNear: '#197038',
-    }
-  }
-
-  // Hot Sunset: 4:30 PM – 6:00 PM (deep hibiscus + chili red + mango)
   return {
-    phase: 'sunset',
-    bands: ['#36164A', '#9E1B4F', '#C42020', '#F5B818'],
-    sunDisc: '#F5B818',
-    sunRay: '#FBF4E4',
-    mayonLit: '#C42020',
-    mayonShade: '#1E153D',
-    fieldFar: '#16542F',
-    fieldNear: '#124628',
+    phase,
+    zenith: lerpHex(k0.zenith, k1.zenith, t),
+    midSky: lerpHex(k0.midSky, k1.midSky, t),
+    horizon: lerpHex(k0.horizon, k1.horizon, t),
+    sunColor: lerpHex(k0.sunColor, k1.sunColor, t),
+    sunGlow: lerpHex(k0.sunGlow, k1.sunGlow, t),
+    fogColor: lerpHex(k0.fogColor, k1.fogColor, t),
+    hemiSky: lerpHex(k0.hemiSky, k1.hemiSky, t),
+    hemiGround: lerpHex(k0.hemiGround, k1.hemiGround, t),
+    scrimColor: lerpHex(k0.scrimColor, k1.scrimColor, t),
+    cloudLight: lerpHex(k0.cloudLight, k1.cloudLight, t),
+    cloudShadow: lerpHex(k0.cloudShadow, k1.cloudShadow, t),
+    sunIntensity: lerpNum(k0.sunIntensity, k1.sunIntensity, t),
+    hemiIntensity: lerpNum(k0.hemiIntensity, k1.hemiIntensity, t),
+    toneExposure: lerpNum(k0.toneExposure, k1.toneExposure, t),
   }
 }
 
@@ -174,42 +397,44 @@ export function formatAdviceLine(
   if (side === 'either') {
     return `${timeLabel}, driving ${direction}: either side.`
   }
+  if (side === 'both-sunny') {
+    return `${timeLabel}, driving ${direction}: low sun reaches both sides.`
+  }
   return `${timeLabel}, driving ${direction}: sit on the ${side}.`
 }
 
-/** Computes real jeepney seat exposures and bench advice for Naga on 21 March. */
-export function evaluateJeepneyDemo(
+/** Computes real provincial bus seat exposures and side advice for Naga on 21 March. */
+export function evaluateBusDemo(
   minutes: number,
   direction: DriveDirection,
-): JeepneyDemoState {
+): BusDemoState {
   const clamped = clampMinutes(minutes)
   const heading = direction === 'north' ? 0 : 180
   const timeMs = nagaMarch21Ms(clamped)
   const sun = sunPosition(timeMs, NAGA_LNG, NAGA_LAT)
   const sunDir = sunVector(sun, heading)
 
-  const leftSeats: BenchSeatExposure[] = LEFT_BENCH_SEATS.map((seat) => ({
-    seat,
-    exposure: seatExposure(JEEPNEY, seat, sunDir),
-  }))
+  const seats: SeatExposureEntry[] = BUS.seats.map((seat) => {
+    const exposure = seatExposure(BUS, seat, sunDir)
+    return {
+      seat,
+      exposure,
+      step: exposureStepIndex(exposure),
+    }
+  })
 
-  const rightSeats: BenchSeatExposure[] = RIGHT_BENCH_SEATS.map((seat) => ({
-    seat,
-    exposure: seatExposure(JEEPNEY, seat, sunDir),
-  }))
-
-  const frontSeats: BenchSeatExposure[] = FRONT_BENCH_SEATS.map((seat) => ({
-    seat,
-    exposure: seatExposure(JEEPNEY, seat, sunDir),
-  }))
+  const leftSeats = seats.filter((entry) => !entry.seat.isDriver && entry.seat.x < 0)
+  const rightSeats = seats.filter((entry) => !entry.seat.isDriver && entry.seat.x > 0)
 
   const leftAvg =
-    leftSeats.reduce((sum, item) => sum + item.exposure, 0) / leftSeats.length
+    leftSeats.reduce((sum, item) => sum + item.exposure, 0) / Math.max(1, leftSeats.length)
   const rightAvg =
-    rightSeats.reduce((sum, item) => sum + item.exposure, 0) / rightSeats.length
+    rightSeats.reduce((sum, item) => sum + item.exposure, 0) / Math.max(1, rightSeats.length)
 
   let side: SideRecommendation = 'either'
-  if (Math.abs(leftAvg - rightAvg) >= EQUAL_EXPOSURE_EPSILON) {
+  if (Math.min(leftAvg, rightAvg) >= BOTH_SUNNY_EXPOSURE) {
+    side = 'both-sunny'
+  } else if (Math.abs(leftAvg - rightAvg) >= EQUAL_EXPOSURE_EPSILON) {
     side = leftAvg < rightAvg ? 'left' : 'right'
   }
 
@@ -219,9 +444,9 @@ export function evaluateJeepneyDemo(
     heading,
     sun,
     sunDir,
+    seats,
     leftSeats,
     rightSeats,
-    frontSeats,
     leftAvg,
     rightAvg,
     side,
@@ -229,12 +454,4 @@ export function evaluateJeepneyDemo(
     adviceLine: formatAdviceLine(clamped, direction, side),
     sky: skyPaletteForMinutes(clamped),
   }
-}
-
-/** Maps a seat's 0..1 exposure to a crisp flat screen-print colour (cool shade to hot sun). */
-export function exposureSeatColor(exposure: number): string {
-  if (exposure <= 0.01) return '#1741A8' // full shade (cobalt)
-  if (exposure <= 0.4) return '#2F7D8C' // mostly shade (cool teal)
-  if (exposure <= 0.7) return '#F5B818' // partial sun (mango yellow)
-  return '#C42020' // direct sun (chili red)
 }

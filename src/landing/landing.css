@@ -1,29 +1,48 @@
 @import "@fontsource-variable/bricolage-grotesque";
 
 /*
- * Poster palette for the No-Fry Ride landing page.
- * Defined once under .landing and locked against dark mode.
+ * Bright tropical daylight palette for the No-Fry Ride landing page.
+ * Preserves all --landing-* tokens and hero classes while keeping the
+ * landing page locked to a single light look in both system themes.
  */
 .landing {
+  /* Preserved tokens used by the hero and shared landing surfaces */
   --landing-cobalt: #1741a8;
   --landing-mango: #f5b818;
+  --landing-mango-hover: #e5a70b;
   --landing-chili: #c42020;
-  --landing-leaf: #197038;
+  --landing-leaf: #1d7440;
   --landing-hibiscus: #b81f5b;
   --landing-cream: #fbf4e4;
   --landing-night: #0f1a38;
 
-  /* Lock shadcn / base tokens inside .landing so dark mode never alters the poster. */
-  --background: var(--landing-cream);
-  --foreground: var(--landing-night);
+  /* Daylight ground, ink, and map-derived support tokens */
+  --landing-ground: #ffffff;
+  --landing-sky: #f1f7fb;
+  --landing-sky-deep: #e4f0f7;
+  --landing-ink: #0f1a38;
+  --landing-ink-muted: #344768;
+  --landing-teal: #125d6b;
+  --landing-teal-soft: #e3f2f5;
+  --landing-sun: #c96c0a;
+  --landing-hairline: rgba(15, 26, 56, 0.1);
+
+  /* Soft sea-tinted shadows */
+  --landing-shadow-sm: 0 6px 18px -6px rgba(15, 26, 56, 0.12), 0 2px 6px -2px rgba(15, 26, 56, 0.06);
+  --landing-shadow-md: 0 18px 42px -18px rgba(15, 26, 56, 0.18), 0 4px 14px -4px rgba(15, 26, 56, 0.08);
+  --landing-shadow-lg: 0 28px 64px -24px rgba(15, 26, 56, 0.24), 0 8px 22px -8px rgba(15, 26, 56, 0.1);
+
+  /* Lock base tokens inside .landing so dark mode never alters the page */
+  --background: var(--landing-ground);
+  --foreground: var(--landing-ink);
   --primary: var(--landing-mango);
-  --primary-foreground: var(--landing-night);
-  --border: var(--landing-night);
-  --ring: var(--landing-night);
+  --primary-foreground: var(--landing-ink);
+  --border: var(--landing-hairline);
+  --ring: var(--landing-teal);
 
   color-scheme: light;
-  background-color: var(--landing-cream);
-  color: var(--landing-night);
+  background-color: var(--landing-ground);
+  color: var(--landing-ink);
   font-family: 'Geist Variable', sans-serif;
   min-height: 100dvh;
   overflow-x: clip;
@@ -32,7 +51,7 @@
 html:has(.landing),
 body:has(.landing) {
   color-scheme: light;
-  background-color: #0f1a38;
+  background-color: #ffffff;
   color: #0f1a38;
   overflow-x: clip;
 }
@@ -42,44 +61,37 @@ body:has(.landing) {
   font-variation-settings: 'opsz' 72, 'wdth' 100;
 }
 
-/* Crisp screen-print offset ink shadow (zero blur). */
-.landing-ink-shadow {
-  box-shadow: 4px 4px 0 var(--landing-night);
-}
-
-.landing-ink-shadow-sm {
-  box-shadow: 3px 3px 0 var(--landing-night);
-}
-
-.landing-ink-shadow-cream {
-  box-shadow: 4px 4px 0 var(--landing-cream);
-}
-
-/* Primary poster CTA button */
+/* Primary action button: mango reserved for actions, soft tinted shadow, no black outline */
 .landing-cta {
   background-color: var(--landing-mango);
   color: var(--landing-night);
-  border: 2.5px solid var(--landing-night);
-  box-shadow: 4px 4px 0 var(--landing-night);
-  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  border: 0;
+  border-radius: 9999px;
+  box-shadow: 0 12px 28px -10px rgba(15, 26, 56, 0.34), 0 2px 6px -1px rgba(15, 26, 56, 0.16);
+  transition:
+    transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 150ms ease;
 }
 
-.landing-cta:hover {
-  background-color: var(--landing-cream);
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--landing-night);
+@media (hover: hover) and (pointer: fine) {
+  .landing-cta:hover {
+    background-color: var(--landing-mango-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 16px 34px -10px rgba(15, 26, 56, 0.4), 0 4px 10px -2px rgba(15, 26, 56, 0.18);
+  }
 }
 
 .landing-cta:active {
-  transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0 var(--landing-night);
+  transform: translateY(0) scale(0.985);
+  box-shadow: 0 6px 16px -8px rgba(15, 26, 56, 0.28);
 }
 
-/* Accessible focus outlines that stay crisp on both light and dark poster fills */
+/* Accessible focus outlines across both light and dark surfaces */
 .landing a:focus-visible,
 .landing button:focus-visible,
 .landing input:focus-visible {
-  outline: 3px solid var(--landing-mango);
+  outline: 3px solid var(--landing-teal);
   outline-offset: 3px;
 }
 
@@ -88,112 +100,83 @@ body:has(.landing) {
   outline-offset: 3px;
 }
 
-/* Sun time slider: generous 44px touch height, flat poster track & sun thumb */
-.landing-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 44px;
-  background: transparent;
-  cursor: pointer;
+.landing .focus-light:focus-visible {
+  outline: 3px solid var(--landing-mango);
+  outline-offset: 3px;
 }
 
-.landing-slider::-webkit-slider-runnable-track {
-  height: 10px;
-  background-color: var(--landing-night);
-  border: 2px solid var(--landing-night);
-  border-radius: 999px;
+/* Picture-led trip cards */
+.landing-trip-card {
+  background-color: var(--landing-ground);
+  border: 1px solid rgba(15, 26, 56, 0.08);
+  box-shadow: var(--landing-shadow-md);
+  transition:
+    transform 240ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 240ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 200ms ease;
 }
 
-.landing-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 28px;
-  height: 28px;
-  margin-top: -11px;
-  border-radius: 999px;
-  background-color: var(--landing-mango);
-  border: 3px solid var(--landing-night);
-  box-shadow: 2px 2px 0 var(--landing-night);
-  transition: transform 120ms ease;
+.landing-trip-card img {
+  transition: transform 520ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.landing-slider:hover::-webkit-slider-thumb {
-  transform: scale(1.08);
+.landing-trip-arrow,
+.landing-trip-pill {
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1), background-color 180ms ease;
 }
 
-.landing-slider::-moz-range-track {
-  height: 10px;
-  background-color: var(--landing-night);
-  border: 2px solid var(--landing-night);
-  border-radius: 999px;
+.landing-trip-arrow-icon {
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.landing-slider::-moz-range-thumb {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background-color: var(--landing-mango);
-  border: 3px solid var(--landing-night);
-  box-shadow: 2px 2px 0 var(--landing-night);
-  transition: transform 120ms ease;
+@media (hover: hover) and (pointer: fine) {
+  .landing-trip-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--landing-shadow-lg);
+    border-color: rgba(18, 93, 107, 0.22);
+  }
+
+  .landing-trip-card:hover img {
+    transform: scale(1.045);
+  }
+
+  .landing-trip-card:hover .landing-trip-arrow {
+    transform: translateX(3px);
+    background-color: var(--landing-mango-hover);
+  }
+
+  .landing-trip-card:hover .landing-trip-pill {
+    background-color: var(--landing-mango-hover);
+  }
+
+  .landing-trip-card:hover .landing-trip-arrow-icon {
+    transform: translateX(3px);
+  }
 }
 
-/* Ticket-style route cards */
-.landing-ticket {
-  border: 2.5px solid var(--landing-night);
-  box-shadow: 5px 5px 0 var(--landing-night);
-  transition: transform 140ms ease, box-shadow 140ms ease;
+/* Elevated product frames for How It Works */
+.landing-media-frame {
+  box-shadow: var(--landing-shadow-lg);
+  border: 1px solid rgba(15, 26, 56, 0.08);
 }
 
-.landing-ticket:hover {
-  transform: translate(-2px, -3px);
-  box-shadow: 7px 8px 0 var(--landing-night);
-}
-
-.landing-ticket:active {
-  transform: translate(2px, 2px);
-  box-shadow: 3px 3px 0 var(--landing-night);
-}
-
-.landing-ticket-cobalt {
-  background-color: var(--landing-cobalt);
-  color: var(--landing-cream);
-}
-
-.landing-ticket-mango {
-  background-color: var(--landing-mango);
-  color: var(--landing-night);
-}
-
-.landing-ticket-chili {
-  background-color: var(--landing-chili);
-  color: var(--landing-cream);
-}
-
-.landing-ticket-leaf {
-  background-color: var(--landing-leaf);
-  color: var(--landing-cream);
-}
-
-/* Smooth flat-band color stepping on the SVG poster */
-.landing-sky-band {
-  transition: fill 220ms ease;
-}
-
-.landing-seat-fill {
-  transition: fill 160ms ease;
+.landing-seatmap-card {
+  box-shadow: 0 28px 60px -18px rgba(15, 26, 56, 0.32), 0 8px 20px -6px rgba(15, 26, 56, 0.14);
+  border: 1px solid rgba(15, 26, 56, 0.08);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing *,
-  .landing-cta,
-  .landing-ticket,
-  .landing-sky-band,
-  .landing-seat-fill,
-  .landing-slider::-webkit-slider-thumb,
-  .landing-slider::-moz-range-thumb {
-    transition: none !important;
+  .landing * {
     animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  .landing-trip-card:hover,
+  .landing-trip-card:hover img,
+  .landing-trip-card:hover .landing-trip-arrow,
+  .landing-trip-card:hover .landing-trip-arrow-icon,
+  .landing-cta:hover {
+    transform: none !important;
   }
 }
