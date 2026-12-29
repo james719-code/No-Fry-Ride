@@ -1,3 +1,4 @@
+import { asset } from '@/lib/asset'
 import type { Place } from '@/core/api'
 
 type RawPlaceRow = [
@@ -48,7 +49,7 @@ function getPlaceRank(place: Place, fallbackIndex: number): number {
  * Fetches `/map/places.json` (`[name, kind, area, lng, lat, rank][]`)
  * and returns places sorted by importance (lowest rank first).
  */
-export async function loadPlaces(url = '/map/places.json'): Promise<Place[]> {
+export async function loadPlaces(url = asset('/map/places.json')): Promise<Place[]> {
   const response = await fetch(url)
   if (!response.ok) {
     throw new Error(`Failed to load places (${response.status})`)

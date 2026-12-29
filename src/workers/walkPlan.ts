@@ -1,3 +1,5 @@
+import { asset } from '../lib/asset'
+import { gunzip } from '../lib/gunzip'
 import { TripError, type TripPlan, type WalkCoverage, type WalkInfo } from '../core/api'
 import type { Router } from '../core/routing'
 import { buildSamples } from '../core/samples'
@@ -36,7 +38,7 @@ let townsLoading: Promise<WalkTownEntry[]> | null = null
 const routers = new Map<string, Promise<WalkRouter>>()
 
 function loadTowns(): Promise<WalkTownEntry[]> {
-  townsLoading ??= fetch('/map/walk/index.json')
+  townsLoading ??= fetch(asset('/map/walk/index.json'))
     .then((r) => {
       if (!r.ok) throw new Error('No walking map')
       return r.json() as Promise<WalkTownEntry[]>
@@ -49,14 +51,9 @@ function loadTowns(): Promise<WalkTownEntry[]> {
 }
 
 async function loadRouter(id: string): Promise<WalkRouter> {
-  const response = await fetch(`/map/walk/${id}.bin.gz`)
+  const response = await fetch(asset(`/map/walk/${id}.bin.gz`))
   if (!response.ok) throw new Error('No walking map')
-  let bytes = await response.arrayBuffer()
-  // Some servers unpack .gz files themselves
-  if (new DataView(bytes).getUint16(0) === 0x1f8b) {
-    bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  }
-  return createWalkRouter(parseWalkTown(bytes))
+  return createWalkRouter(parseWalkTown(await gunzip(await response.arrayBuffer())))
 }
 
 function routerFor(id: string): Promise<WalkRouter> {

@@ -1,9 +1,11 @@
+import { asset } from '@/lib/asset'
+import { gunzip } from '@/lib/gunzip'
 import type * as THREE from 'three'
 import { VEHICLES } from '@/core/vehicles'
 import { EXPOSURE_STEP_COLORS, type BusDemoState, type ExposureStep } from '../sunModel'
 
 /** Made in Blender by models/bus.py. Sizes and windows match VEHICLES.bus. */
-const BUS_MODEL_URL = '/landing/bus.glb.gz'
+const BUS_MODEL_URL = asset('/landing/bus.glb.gz')
 const CABIN_FLOOR_Y = 0.88
 const WHEEL_RADIUS = 0.48
 const WHEEL_X = 1.08
@@ -31,12 +33,8 @@ function readExposureColorsFromCss(): Record<ExposureStep, string> {
 
 async function fetchModel(): Promise<ArrayBuffer> {
   const response = await fetch(BUS_MODEL_URL)
-  if (!response.ok || !response.body) throw new Error(`Bus model: ${response.status}`)
-  const bytes = await response.arrayBuffer()
-  // Some servers unpack .gz files themselves; a GLB starts with "glTF".
-  if (new DataView(bytes).getUint32(0, true) === 0x46546c67) return bytes
-  const unpacked = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-  return new Response(unpacked).arrayBuffer()
+  if (!response.ok) throw new Error(`Bus model: ${response.status}`)
+  return gunzip(await response.arrayBuffer())
 }
 
 export async function loadProvincialBus(Three: typeof THREE): Promise<BusSystem> {

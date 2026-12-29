@@ -1,3 +1,4 @@
+import { asset } from '@/lib/asset'
 export function ClosingBand() {
   return (
     <section
@@ -9,7 +10,7 @@ export function ClosingBand() {
           {/* Desktop wide map crop behind directional scrim; mobile shows clean bright map above dark panel */}
           <div className="relative aspect-[16/10] w-full overflow-hidden md:absolute md:inset-0 md:aspect-auto">
             <img
-              src="/landing/trip-naga-legazpi.webp"
+              src={asset('/landing/trip-naga-legazpi.webp')}
               width={1500}
               height={930}
               loading="lazy"

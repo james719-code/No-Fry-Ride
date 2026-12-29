@@ -1,3 +1,4 @@
+import { asset } from '@/lib/asset'
 import type { VehicleId } from '@/core/types'
 
 export interface PopularTrip {
@@ -30,7 +31,7 @@ export const POPULAR_TRIPS: readonly PopularTrip[] = [
     vehicleLabel: 'Provincial Bus',
     corridor: 'Camarines Sur to Albay',
     tone: 'cobalt',
-    image: '/landing/trip-naga-legazpi.webp',
+    image: asset('/landing/trip-naga-legazpi.webp'),
     imageWidth: 1500,
     imageHeight: 930,
     crop: { scale: 1.45, origin: '45% 30%' },
@@ -44,7 +45,7 @@ export const POPULAR_TRIPS: readonly PopularTrip[] = [
     vehicleLabel: 'Commuter Van',
     corridor: 'Camarines Norte to Camarines Sur',
     tone: 'mango',
-    image: '/landing/trip-daet-naga.webp',
+    image: asset('/landing/trip-daet-naga.webp'),
     imageWidth: 1500,
     imageHeight: 930,
     crop: { scale: 1.7, origin: '49% 26%' },
@@ -58,7 +59,7 @@ export const POPULAR_TRIPS: readonly PopularTrip[] = [
     vehicleLabel: 'Jeepney',
     corridor: 'Albay to Sorsogon',
     tone: 'chili',
-    image: '/landing/trip-legazpi-sorsogon.webp',
+    image: asset('/landing/trip-legazpi-sorsogon.webp'),
     imageWidth: 1500,
     imageHeight: 930,
     crop: { scale: 1.35, origin: '50% 20%' },
@@ -72,7 +73,7 @@ export const POPULAR_TRIPS: readonly PopularTrip[] = [
     vehicleLabel: 'Provincial Bus',
     corridor: 'Florencia and MRR',
     tone: 'leaf',
-    image: '/landing/trip-naga-caramoan.webp',
+    image: asset('/landing/trip-naga-caramoan.webp'),
     imageWidth: 1500,
     imageHeight: 930,
     alt: '3D terrain map of the provincial bus route from Naga City across the Caramoan peninsula, showing the sun arc over Naga and the road coloured from sun to shade',

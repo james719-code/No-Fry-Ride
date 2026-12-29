@@ -144,7 +144,7 @@ test('the phone sheet slides between its heights', async ({ page }) => {
 })
 
 test('missing road data gives a clear message', async ({ page }) => {
-  await page.route('**/map/roads.bin', (r) => r.fulfill({ status: 404 }))
+  await page.route('**/map/roads.pack.gz*', (r) => r.fulfill({ status: 404 }))
   await page.goto('/plan/?from=Naga%20City&to=Goa&vehicle=car')
   await expect(page.getByText('The road map did not load.')).toBeVisible()
 })

@@ -1,3 +1,6 @@
+import { asset } from '../lib/asset'
+import { gunzip } from '../lib/gunzip'
+import { unpack } from '../core/pack'
 import { TripError, type TripErrorCode, type TripPlan, type TripRequest } from '../core/api'
 import { analyseTrip } from '../core/exposure'
 import { createHeightReader, mountainTiles, openSkyAlong } from '../core/mountains'
@@ -34,11 +37,20 @@ function looksLikeHtml(buffer: ArrayBuffer): boolean {
   return head.startsWith('<!doctype html') || head.startsWith('<html') || head.startsWith('<!doctype')
 }
 
+/** The build swaps the two road files for packed copies about a third of the size (build/mapFiles.ts). */
+const PACKED = import.meta.env.PROD
+const roadFile = (name: 'roads' | 'road-heights'): string => asset(`/map/${name}${PACKED ? '.pack.gz' : '.bin'}`)
+
+async function readRoadFile(response: Response): Promise<ArrayBuffer> {
+  const bytes = await response.arrayBuffer()
+  return PACKED ? unpack(new Uint8Array(await gunzip(bytes))) : bytes
+}
+
 /** Road heights are an extra: without them every road counts as level. */
 async function loadRoadHeights(): Promise<ArrayBuffer | null> {
   try {
-    const response = await fetch('/map/road-heights.bin')
-    return response.ok ? await response.arrayBuffer() : null
+    const response = await fetch(roadFile('road-heights'))
+    return response.ok ? await readRoadFile(response) : null
   } catch {
     return null
   }
@@ -46,7 +58,7 @@ async function loadRoadHeights(): Promise<ArrayBuffer | null> {
 
 async function loadRouter(): Promise<Router> {
   const heightsLoading = loadRoadHeights()
-  const response = await fetch('/map/roads.bin')
+  const response = await fetch(roadFile('roads'))
   if (!response.ok) {
     throw new TripError('data-missing')
   }
@@ -55,7 +67,9 @@ async function loadRouter(): Promise<Router> {
     throw new TripError('data-missing')
   }
 
-  const buffer = await response.arrayBuffer()
+  const buffer = await readRoadFile(response).catch(() => {
+    throw new TripError('data-missing')
+  })
   if (looksLikeHtml(buffer)) {
     throw new TripError('data-missing')
   }

@@ -1,3 +1,4 @@
+import { asset } from '../lib/asset'
 import { TERRAIN_ZOOM } from '../core/mountains'
 
 /** The tiles data/build-terrain.mjs writes. Beyond them there is only sea, or land too far to matter. */
@@ -65,7 +66,7 @@ export async function decodeTerrainPng(buffer: ArrayBuffer): Promise<Float32Arra
 const loaded = new Map<string, Promise<Float32Array>>()
 
 async function fetchTile(key: string): Promise<Float32Array> {
-  const response = await fetch(`/map/terrain/${TERRAIN_ZOOM}/${key}.png`, {
+  const response = await fetch(asset(`/map/terrain/${TERRAIN_ZOOM}/${key}.png`), {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
   if (!response.ok) throw new Error(`Terrain tile ${key} is missing`)

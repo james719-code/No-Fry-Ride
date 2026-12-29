@@ -1,3 +1,4 @@
+import { asset } from '@/lib/asset'
 import type {
   ExpressionSpecification,
   FilterSpecification,
@@ -302,7 +303,7 @@ export function buildStyle(
   }
 
   if (hasTerrain) {
-    const terrainTileUrl = withBase(baseUrl, '/map/terrain/{z}/{x}/{y}.png')
+    const terrainTileUrl = withBase(baseUrl, asset('/map/terrain/{z}/{x}/{y}.png'))
     sources.terrain = {
       type: 'raster-dem',
       tiles: [terrainTileUrl],
@@ -714,7 +715,7 @@ export function buildStyle(
   const style: StyleSpecification = {
     version: 8,
     name: `bicol-${theme}`,
-    glyphs: withBase(baseUrl, '/fonts/{fontstack}/{range}.pbf'),
+    glyphs: withBase(baseUrl, asset('/fonts/{fontstack}/{range}.pbf')),
     sky: {
       'sky-color': palette.skyColor,
       'horizon-color': palette.horizonColor,

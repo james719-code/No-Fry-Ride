@@ -1,3 +1,4 @@
+import { asset } from '@/lib/asset'
 import type * as THREE from 'three'
 import type { SkyPalette } from '../sunModel'
 
@@ -170,7 +171,7 @@ export async function loadMayonSystem(
   Three: typeof THREE,
   signal?: AbortSignal,
 ): Promise<MayonSystem | null> {
-  const res = await fetch('/landing/mayon.bin', { signal })
+  const res = await fetch(asset('/landing/mayon.bin'), { signal })
   if (!res.ok) return null
   const buf = await res.arrayBuffer()
   if (buf.byteLength < GRID_SIZE * GRID_SIZE * 2) return null

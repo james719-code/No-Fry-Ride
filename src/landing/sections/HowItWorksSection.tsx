@@ -1,3 +1,4 @@
+import { asset } from '@/lib/asset'
 import { SunPathChart } from './SunPathChart'
 
 export function HowItWorksSection() {
@@ -55,7 +56,7 @@ export function HowItWorksSection() {
               <div className="landing-media-frame overflow-hidden rounded-3xl bg-[var(--landing-sky-deep)]">
                 {/* Close crop on the winding orange-to-teal road bends, vehicle, and sun arc */}
                 <img
-                  src="/landing/trip-daet-naga.webp"
+                  src={asset('/landing/trip-daet-naga.webp')}
                   width={1500}
                   height={930}
                   loading="lazy"
@@ -104,7 +105,7 @@ export function HowItWorksSection() {
               <div className="relative pb-14 sm:pr-14 sm:pb-8 lg:pr-18">
                 <div className="landing-media-frame overflow-hidden rounded-3xl bg-white">
                   <img
-                    src="/landing/inside-bus.webp"
+                    src={asset('/landing/inside-bus.webp')}
                     width={1448}
                     height={959}
                     loading="lazy"
@@ -116,7 +117,7 @@ export function HowItWorksSection() {
 
                 <div className="landing-seatmap-card absolute right-1 bottom-0 w-[38%] max-w-[156px] overflow-hidden rounded-2xl bg-[#FAF8F4] p-1.5 sm:right-0 sm:bottom-0 sm:w-[31%] sm:max-w-[235px] sm:rounded-[22px] sm:p-2">
                   <img
-                    src="/landing/seat-map.webp"
+                    src={asset('/landing/seat-map.webp')}
                     width={401}
                     height={785}
                     loading="lazy"

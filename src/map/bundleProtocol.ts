@@ -1,3 +1,4 @@
+import { asset } from '@/lib/asset'
 import type * as maplibregl from 'maplibre-gl'
 
 export const MAX_VECTOR_ZOOM = 15
@@ -10,8 +11,8 @@ export const BICOL_MAP_BOUNDS: [[number, number], [number, number]] = [
 ]
 
 /** Default terrain probe tile (z5 tile covering Bicol / Mayon). */
-const TERRAIN_PROBE_PATH = '/map/terrain/5/26/14.png'
-const TILES_MANIFEST_PATH = '/map/tiles.json'
+const TERRAIN_PROBE_PATH = asset('/map/terrain/5/26/14.png')
+const TILES_MANIFEST_PATH = asset('/map/tiles.json')
 
 export interface TileCoords {
   z: number
@@ -277,7 +278,7 @@ export function createBundleTileLoader(
 
     const promise = (async (): Promise<ParsedBundle | null> => {
       try {
-        const url = resolveBase(baseUrl, `/map/tiles/${bundleName}.bin`)
+        const url = resolveBase(baseUrl, asset(`/map/tiles/${bundleName}.bin`))
         const res = await fetchFn(url)
         if (!res.ok) return null
         if (isHtmlContentType(res.headers.get('content-type'))) return null
