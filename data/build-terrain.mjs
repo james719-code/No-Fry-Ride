@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createDemTileSampler } from './lib/dem.mjs'
 import { tilesInBounds } from './lib/geo.mjs'
 import {
   createTerrainSampler,
@@ -14,12 +15,14 @@ const MAX_ZOOM = 10
 const TILE_SIZE = 256
 
 /**
- * Build Terrarium-encoded PNG terrain tiles (z5..z10) from `bicol.glb`.
+ * Build Terrarium-encoded PNG terrain tiles (z5..z10) from the Copernicus heights,
+ * with `bicol.glb` filling in the land around them.
  *
- * @param {{ glbPath?: string, outDir?: string, minZoom?: number, maxZoom?: number }} [options]
+ * @param {{ glbPath?: string, demDir?: string, outDir?: string, minZoom?: number, maxZoom?: number }} [options]
  */
 export function buildTerrain(options = {}) {
   const glbPath = options.glbPath ?? path.resolve('data/source/bicol.glb')
+  const demDir = options.demDir ?? path.resolve('data/raw/copernicus-dem-30m')
   const outDir = options.outDir ?? path.resolve('public/map/terrain')
   const minZoom = options.minZoom ?? MIN_ZOOM
   const maxZoom = options.maxZoom ?? MAX_ZOOM
@@ -28,12 +31,13 @@ export function buildTerrain(options = {}) {
   const glb = fs.readFileSync(glbPath)
   const rawMesh = parseGlbTerrain(glb)
   const { heights, removedCount } = removeIsolatedSpikes(rawMesh.heights, rawMesh.indices)
-  const sampler = createTerrainSampler({
+  const surroundings = createTerrainSampler({
     lngs: rawMesh.lngs,
     lats: rawMesh.lats,
     heights,
     indices: rawMesh.indices,
   })
+  const sampler = createDemTileSampler(demDir, surroundings)
 
   const detailBounds = rawMesh.extras.detailBounds
   let tileCount = 0

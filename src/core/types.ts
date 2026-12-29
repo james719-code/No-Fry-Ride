@@ -12,6 +12,8 @@ export interface Route {
   ferry: boolean[]
   distanceM: number
   durationS: number
+  /** Road height in metres at each coordinate, when known. */
+  heights?: number[]
 }
 
 export interface Sample {
@@ -28,6 +30,8 @@ export interface Sample {
   ferry: boolean
   /** Share of the sun that clears the mountains, 0..1. Left out means open sky. */
   openSky?: number
+  /** How steeply the road climbs ahead, as rise over run; negative is downhill. Left out means level. */
+  slope?: number
 }
 
 export interface SunPosition {

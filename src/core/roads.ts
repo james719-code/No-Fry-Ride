@@ -10,6 +10,8 @@ export interface RoadGraph {
   pointLat: Int32Array
   restrictions: Uint32Array
   edgeFlags: Uint8Array
+  /** Height of each shape point in tenths of a metre, from a separate file. */
+  pointHeight?: Uint16Array
 }
 
 interface RoadHeader {
@@ -47,6 +49,16 @@ function parseHeader(raw: unknown): RoadHeader {
     points: obj.points,
     restrictions: obj.restrictions,
   }
+}
+
+/**
+ * Reads the road heights file: a count (uint32) and then one uint16 per shape point, in tenths of
+ * a metre. Returns undefined unless it belongs to this road file.
+ */
+export function parseRoadHeights(buffer: ArrayBuffer, points: number): Uint16Array | undefined {
+  if (buffer.byteLength !== 4 + points * 2) return undefined
+  if (new DataView(buffer).getUint32(0, true) !== points) return undefined
+  return new Uint16Array(buffer, 4, points)
 }
 
 export function parseRoads(buffer: ArrayBuffer): RoadGraph {

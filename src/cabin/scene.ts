@@ -573,7 +573,7 @@ export function createCabinScene(
     if (!sample) return ''
     if (sample.ferry) return 'On the ferry'
     const sun: SunPosition = sunPosition(sample.timeMs, sample.lng, sample.lat)
-    const sunDir: Vec3 = sunVector(sun, sample.heading)
+    const sunDir: Vec3 = sunVector(sun, sample.heading, sample.slope)
     const activeSeat = resolveActiveSeat()
     const activeExp = activeSeat ? seatExposure(vehicle, activeSeat, sunDir) : undefined
     return formatCabinStatus(sample, sun, sunDir, activeExp)
@@ -599,7 +599,7 @@ export function createCabinScene(
       return 'On the ferry'
     }
 
-    const sunDir: Vec3 = sunVector(sun, sample.heading)
+    const sunDir: Vec3 = sunVector(sun, sample.heading, sample.slope)
     const activeSeat = resolveActiveSeat()
     const activeExp = activeSeat ? seatExposure(vehicle, activeSeat, sunDir) : undefined
     const openSky = sample.openSky ?? 1

@@ -32,7 +32,7 @@ export default function Landing() {
               No-Fry Ride
             </p>
             <p className="max-w-2xl text-base leading-relaxed text-[#CFE0EC]">
-              Map and terrain data credits: OpenStreetMap contributors, Protomaps, Mapzen/USGS/NOAA terrain, and geoBoundaries.
+              Map and terrain data credits: OpenStreetMap contributors, Protomaps, terrain produced using Copernicus WorldDEM-30 (© DLR e.V. and Airbus Defence and Space GmbH, provided under Copernicus by the European Union and ESA), Mapzen/USGS/NOAA terrain, and geoBoundaries.
             </p>
           </div>
 

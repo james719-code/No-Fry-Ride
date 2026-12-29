@@ -69,7 +69,7 @@ function computeStatusForSample(
   if (!sample) return ''
   if (sample.ferry) return 'On the ferry'
   const sun = sunPosition(sample.timeMs, sample.lng, sample.lat)
-  const dir = sunVector(sun, sample.heading)
+  const dir = sunVector(sun, sample.heading, sample.slope)
   const vehicle = VEHICLES[vehicleId]
   const seat =
     (activeSeatId ? vehicle.seats.find((s) => s.id === activeSeatId) : undefined) ??

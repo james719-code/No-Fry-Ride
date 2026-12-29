@@ -1,9 +1,10 @@
 import { TripError, type TripErrorCode, type TripPlan, type TripRequest } from '../core/api'
 import { analyseTrip } from '../core/exposure'
 import { createHeightReader, mountainTiles, openSkyAlong } from '../core/mountains'
-import { parseRoads } from '../core/roads'
+import { parseRoadHeights, parseRoads } from '../core/roads'
 import { createRouter, type Router } from '../core/routing'
 import { buildSamples } from '../core/samples'
+import { addSlopes } from '../core/slope'
 import type { Sample } from '../core/types'
 import { ROAD_TIME_FACTOR, VEHICLES } from '../core/vehicles'
 import { loadTerrain } from './terrainTiles'
@@ -32,7 +33,18 @@ function looksLikeHtml(buffer: ArrayBuffer): boolean {
   return head.startsWith('<!doctype html') || head.startsWith('<html') || head.startsWith('<!doctype')
 }
 
+/** Road heights are an extra: without them every road counts as level. */
+async function loadRoadHeights(): Promise<ArrayBuffer | null> {
+  try {
+    const response = await fetch('/map/road-heights.bin')
+    return response.ok ? await response.arrayBuffer() : null
+  } catch {
+    return null
+  }
+}
+
 async function loadRouter(): Promise<Router> {
+  const heightsLoading = loadRoadHeights()
   const response = await fetch('/map/roads.bin')
   if (!response.ok) {
     throw new TripError('data-missing')
@@ -49,6 +61,8 @@ async function loadRouter(): Promise<Router> {
 
   try {
     const graph = parseRoads(buffer)
+    const heights = await heightsLoading
+    if (heights) graph.pointHeight = parseRoadHeights(heights, graph.pointLng.length)
     return createRouter(graph)
   } catch {
     throw new TripError('data-missing')
@@ -84,6 +98,7 @@ async function handleRequest({ id, request }: WorkerPlanRequest): Promise<void> 
     const route = router.route(request.from, request.to)
     const roadTimeFactor = request.traffic * ROAD_TIME_FACTOR[request.vehicleId]
     const samples = buildSamples(route, request.departMs, roadTimeFactor)
+    addSlopes(samples, route)
     const vehicle = VEHICLES[request.vehicleId]
     const mountainsChecked = await addMountainShade(samples)
     const result = analyseTrip(vehicle, samples, samples.map((s) => s.openSky ?? 1))

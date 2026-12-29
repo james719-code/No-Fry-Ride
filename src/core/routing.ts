@@ -26,6 +26,9 @@ interface SearchOutcome {
   partialEndDe: number
 }
 
+/** Longitude, latitude and height in metres (0 when heights are not loaded). */
+type RoadPoint = [number, number, number]
+
 const FLAG_FWD = 1
 const FLAG_BACK = 2
 const FLAG_FERRY = 4
@@ -87,6 +90,7 @@ export function createRouter(graph: RoadGraph): Router {
     edgeLength,
     edgeDuration,
     pointLng,
+    pointHeight,
     pointLat,
     restrictions,
     edgeFlags,
@@ -772,6 +776,21 @@ export function createRouter(graph: RoadGraph): Router {
     }
   }
 
+  const roadPoint = (p: number): RoadPoint => [
+    pointLng[p] * INV_1E6,
+    pointLat[p] * INV_1E6,
+    pointHeight ? pointHeight[p] / 10 : 0,
+  ]
+
+  /** Height where a trip starts or ends part-way along a segment. */
+  const heightNear = (e: number, seg: number, lng: number, lat: number): number => {
+    const a = roadPoint(edgePointStart[e] + seg)
+    const b = roadPoint(edgePointStart[e] + seg + 1)
+    const length = metresBetween(a[0], a[1], b[0], b[1])
+    const t = length > 0 ? Math.min(1, metresBetween(a[0], a[1], lng, lat) / length) : 0
+    return a[2] + (b[2] - a[2]) * t
+  }
+
   function extractPartialPoints(
     e: number,
     startSeg: number,
@@ -781,58 +800,59 @@ export function createRouter(graph: RoadGraph): Router {
     endLng: number,
     endLat: number,
     reverse: boolean,
-  ): LngLat[] {
+  ): RoadPoint[] {
     const pStart = edgePointStart[e]
-    const pts: LngLat[] = []
+    const pts: RoadPoint[] = []
+    const start: RoadPoint = [startLng, startLat, heightNear(e, startSeg, startLng, startLat)]
+    const end: RoadPoint = [endLng, endLat, heightNear(e, endSeg, endLng, endLat)]
 
     if (!reverse) {
-      pts.push([startLng, startLat])
+      pts.push(start)
       for (let idx = startSeg + 1; idx <= endSeg; idx++) {
-        pts.push([pointLng[pStart + idx] * INV_1E6, pointLat[pStart + idx] * INV_1E6])
+        pts.push(roadPoint(pStart + idx))
       }
-      pts.push([endLng, endLat])
+      pts.push(end)
     } else {
       // startSeg >= endSeg (travelling from start toward end in reverse order)
-      pts.push([startLng, startLat])
+      pts.push(start)
       for (let idx = startSeg; idx >= endSeg + 1; idx--) {
-        pts.push([pointLng[pStart + idx] * INV_1E6, pointLat[pStart + idx] * INV_1E6])
+        pts.push(roadPoint(pStart + idx))
       }
-      pts.push([endLng, endLat])
+      pts.push(end)
     }
 
     return pts
   }
 
-  function extractFullEdgePoints(e: number, reverse: boolean): LngLat[] {
+  function extractFullEdgePoints(e: number, reverse: boolean): RoadPoint[] {
     const pStart = edgePointStart[e]
     const pEnd = edgePointStart[e + 1]
     const count = pEnd - pStart
-    const pts: LngLat[] = new Array(count)
+    const pts: RoadPoint[] = new Array(count)
     if (!reverse) {
       for (let i = 0; i < count; i++) {
-        pts[i] = [pointLng[pStart + i] * INV_1E6, pointLat[pStart + i] * INV_1E6]
+        pts[i] = roadPoint(pStart + i)
       }
     } else {
       for (let i = 0; i < count; i++) {
-        const p = pEnd - 1 - i
-        pts[i] = [pointLng[p] * INV_1E6, pointLat[p] * INV_1E6]
+        pts[i] = roadPoint(pEnd - 1 - i)
       }
     }
     return pts
   }
 
   function buildRoute(fromSnap: SnapCandidate, toSnap: SnapCandidate, outcome: SearchOutcome): Route {
-    const coords: LngLat[] = []
+    const coords: RoadPoint[] = []
     const durations: number[] = []
     const ferry: boolean[] = []
     let distanceM = 0
     let durationS = 0
 
-    const appendPiece = (rawPts: LngLat[], pieceDurS: number, isFerry: boolean): void => {
+    const appendPiece = (rawPts: RoadPoint[], pieceDurS: number, isFerry: boolean): void => {
       if (rawPts.length === 0) return
 
       // Filter consecutive zero-length duplicate points inside this piece
-      const kept: LngLat[] = [rawPts[0]]
+      const kept: RoadPoint[] = [rawPts[0]]
       const segLens: number[] = []
       let totalLen = 0
 
@@ -973,7 +993,15 @@ export function createRouter(graph: RoadGraph): Router {
       throw new TripError('same-place')
     }
 
-    return { coords, durations, ferry, distanceM, durationS }
+    const route: Route = {
+      coords: coords.map(([lng, lat]): LngLat => [lng, lat]),
+      durations,
+      ferry,
+      distanceM,
+      durationS,
+    }
+    if (pointHeight) route.heights = coords.map((p) => p[2])
+    return route
   }
 
   return {

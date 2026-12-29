@@ -14,11 +14,12 @@ node data/build-all.mjs https://build.protomaps.com/YYYYMMDD.pmtiles
 node data/build-terrain.mjs
 node data/build-tiles.mjs https://build.protomaps.com/YYYYMMDD.pmtiles
 node data/build-roads.mjs
+node data/build-road-heights.mjs
 node data/build-places.mjs
 ```
 
 ### 1. `data/build-terrain.mjs` (offline)
-- Input: `data/source/bicol.glb`
+- Input: the 12 Copernicus GLO-30 files in `data/raw/copernicus-dem-30m/` (176.6 MB, `Copernicus_DSM_COG_10_N{11-14}_00_E{122-124}_00_DEM.tif` from the public `copernicus-dem-30m` bucket on AWS), averaged to about 150 m, and `data/source/bicol.glb` for the land around them
 - Output: `public/map/terrain/{z}/{x}/{y}.png` (z5–z10, 256×256 RGB Terrarium PNGs over `detailBounds`)
 - Removes isolated one-vertex spikes, smoothly interpolates triangles using monotonicity-clamped cubic Bezier patches, clamps sea to `0 m`, aligns pixel edges across neighbouring tiles (`px = 255` matches `px = 0` of `x + 1`), and encodes PNGs with `node:zlib`.
 - Formula: `height = R * 256 + G + B / 256 - 32768`.
@@ -41,6 +42,10 @@ node data/build-places.mjs
 - Sends one Overpass request at a time with `User-Agent: route-shade-map-build/1.0`, gzip encoding, exponential backoff on 429/504, and caches each raw box in `data/raw/roads/box-{i}.json.gz`.
 - Filters drivable roads within 3 km and ferries with both ends within 5 km of Bicol, applies one-way / speed / unpaved / ferry duration rules, joins dangling ferry ends to the nearest road node within 300 m, splits ways at shared/repeated nodes, drops disconnected fragments smaller than 200 nodes, and encodes single-`via`-node `no_*` and `only_*` turn restrictions.
 
+### 3b. `data/build-road-heights.mjs` (offline)
+- Input: `public/map/roads.bin` and the Copernicus files.
+- Output: `public/map/road-heights.bin`: a uint32 count, then the height of every road shape point as uint16 tenths of a metre. Run it again after rebuilding the roads; the app ignores it if the counts differ.
+
 ### 4. `data/build-places.mjs`
 - Input: `data/source/places.json`, `data/source/municipalities.json`, `data/source/provinces.geojson`, and Overpass API (`out center`) split into 6 boxes cached in `data/raw/places/box-{i}.json.gz`.
 - Output: `public/map/places.json` — compact array of `[name, kind, area, lng, lat, rank]` (under 4 MB), starting with the 114 Bicol cities and towns ranked by population, followed by named OSM villages, landmarks, transport hubs, and amenities deduplicated within 300 m.
@@ -48,6 +53,7 @@ node data/build-places.mjs
 ## Libraries (`data/lib/`)
 - `geo.mjs` — point-in-polygon with holes, Web Mercator tile math, geodesic distance, and grid-indexed region proximity checks (`createRegionIndex`).
 - `bundle.mjs` — `packBundle`, `readBundle`, `bundleNameForTile`.
+- `dem.mjs` — Copernicus GeoTIFF decoder, height lookup, and averaged heights for the map tiles.
 - `terrain.mjs` — GLB terrain parser, isolated spike filter, smooth mesh sampler, Terrarium codec, and `node:zlib` RGB PNG encoder/decoder.
 - `overpass.mjs` — box splitting, sequential cached Overpass fetcher with backoff, and element deduplication.
 - `roads.mjs` — pure road/ferry/restriction graph builder, binary encoder (`encodeRoads`), and validator/reader (`parseRoads`).

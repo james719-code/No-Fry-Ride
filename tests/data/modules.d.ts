@@ -199,3 +199,17 @@ declare module '*data/lib/places.mjs' {
     dedupMeters?: number
   }): Array<[string, string, string, number, number, number]>
 }
+
+declare module '*data/lib/dem.mjs' {
+  interface Heights {
+    sample(lng: number, lat: number): number
+  }
+  export const BICOL_DEM: { west: number; east: number; south: number; north: number }
+  export function demFileName(lat: number, lng: number): string
+  export function decodeDem(bytes: Uint8Array): Float32Array
+  export function openDem(dir: string): Heights & {
+    covers(lng: number, lat: number): boolean
+    nearest(lng: number, lat: number): number
+  }
+  export function createDemTileSampler(dir: string, outside: Heights): Heights
+}

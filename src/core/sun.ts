@@ -22,10 +22,22 @@ export function sunriseSunset(timeMs: number, lng: number, lat: number): { riseM
   return sunrise && sunset ? { riseMs: sunrise.getTime(), setMs: sunset.getTime() } : null
 }
 
-/** Unit vector toward the sun in the vehicle frame: x = right, y = forward, z = up. */
-export function sunVector(sun: SunPosition, heading: number): Vec3 {
+/** A sun shining in level with a tilted floor still comes through the windows, so keep it just above. */
+const LOWEST_UP = 1e-3
+
+/**
+ * Unit vector toward the sun in the vehicle frame: x = right, y = forward, z = up.
+ * `slope` (rise over run, + is uphill) tilts the whole vehicle with the road.
+ */
+export function sunVector(sun: SunPosition, heading: number, slope = 0): Vec3 {
   const relAz = (sun.azimuth - heading) * DEG2RAD
   const el = sun.elevation * DEG2RAD
   const cosEl = Math.cos(el)
-  return [cosEl * Math.sin(relAz), cosEl * Math.cos(relAz), Math.sin(el)]
+  const x = cosEl * Math.sin(relAz)
+  const y = cosEl * Math.cos(relAz)
+  const z = Math.sin(el)
+  if (slope === 0 || z <= 0) return [x, y, z]
+  const cos = 1 / Math.hypot(1, slope)
+  const sin = slope * cos
+  return [x, y * cos + z * sin, Math.max(LOWEST_UP, z * cos - y * sin)]
 }

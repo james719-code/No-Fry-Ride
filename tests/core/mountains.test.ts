@@ -32,7 +32,7 @@ describe('mountain shade', () => {
     expect(openSkyAlong([morning], wall(4, needed * 0.85))).toEqual([1])
   })
 
-  it('ignores ferries, night, midday and land within 1 km', () => {
+  it('ignores ferries, night, midday and land within 500 m', () => {
     const others = [
       { ...morning, ferry: true },
       at('2026-03-20T22:00', LNG, LAT),
@@ -40,7 +40,7 @@ describe('mountain shade', () => {
     ]
     expect(openSkyAlong(others, wall(4, 2000))).toEqual([1, 1, 1])
     expect(openSkyAlong([morning], wall(0, 0))).toEqual([1])
-    expect(openSkyAlong([morning], (lng) => (Math.abs(lng - LNG) < 0.8 * KM && lng > LNG + 0.1 * KM ? 900 : 0))).toEqual([1])
+    expect(openSkyAlong([morning], (lng) => (Math.abs(lng - LNG) < 0.4 * KM && lng > LNG + 0.1 * KM ? 900 : 0))).toEqual([1])
   })
 
   it('counts minutes behind a mountain', () => {

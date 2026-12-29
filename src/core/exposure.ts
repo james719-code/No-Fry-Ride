@@ -149,7 +149,7 @@ export function analyseTrip(vehicle: Vehicle, samples: Sample[], openSky?: numbe
     if (sun.elevation <= 0) continue
 
     // Compute the sun vector once per sample, not once per seat.
-    const sunDir = sunVector(sun, sample.heading)
+    const sunDir = sunVector(sun, sample.heading, sample.slope)
 
     for (let j = 0; j < seatCount; j++) {
       const raw = seatExposure(vehicle, vehicle.seats[j], sunDir)

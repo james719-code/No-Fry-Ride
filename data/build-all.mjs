@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildPlaces } from './build-places.mjs'
+import { buildRoadHeights } from './build-road-heights.mjs'
 import { buildRoads } from './build-roads.mjs'
 import { buildTerrain } from './build-terrain.mjs'
 import { buildTiles } from './build-tiles.mjs'
@@ -18,7 +19,7 @@ export async function buildAll(pmtilesUrl) {
   const totalStart = performance.now()
   const timings = []
 
-  timings.push(await runStep('Terrain (bicol.glb -> PNG tiles)', () => buildTerrain()))
+  timings.push(await runStep('Terrain (Copernicus + bicol.glb -> PNG tiles)', () => buildTerrain()))
 
   if (pmtilesUrl) {
     timings.push(
@@ -30,6 +31,7 @@ export async function buildAll(pmtilesUrl) {
   }
 
   timings.push(await runStep('Roads (Overpass -> roads.bin)', () => buildRoads()))
+  timings.push(await runStep('Road heights (Copernicus -> road-heights.bin)', () => buildRoadHeights()))
   timings.push(await runStep('Places (source + Overpass -> places.json)', () => buildPlaces()))
 
   const totalS = ((performance.now() - totalStart) / 1000).toFixed(2)

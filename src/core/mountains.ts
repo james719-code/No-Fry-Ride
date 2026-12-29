@@ -11,8 +11,8 @@ const METRES_PER_DEGREE = 111320
 /** Twice the Earth's radius, stretched because air bends light slightly around the curve. */
 const CURVE_M = (2 * 6371000) / (1 - 0.13)
 
-/** Height points are about 650 m apart, so anything nearer than this is guesswork, not a mountain. */
-const NEAREST_M = 1000
+/** Heights are averaged over about 150 m, so anything nearer than this is guesswork, not a hill. */
+const NEAREST_M = 500
 const FURTHEST_M = 60_000
 /** Just above Mayon, the highest point in the region. */
 const HIGHEST_M = 2500
