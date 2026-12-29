@@ -27,6 +27,8 @@ export function defaultCabinYaw(vehicleId: VehicleId): number {
       return 0.84 // ~48 deg
     case 'bus':
       return 0.94 // ~54 deg
+    case 'walk':
+      return 0
   }
 }
 
@@ -104,6 +106,8 @@ export function wholeVehicleToggleLabel(vehicleId: VehicleId): string {
       return 'Whole jeepney'
     case 'car':
       return 'Whole car'
+    case 'walk':
+      return 'On foot'
   }
 }
 

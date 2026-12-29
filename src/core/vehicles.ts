@@ -1,4 +1,4 @@
-import type { Opening, Seat, Vehicle, VehicleId } from './types'
+import type { Opening, Seat, RideId, Vehicle, VehicleId } from './types'
 
 function sidePair(from: number, to: number, bottom: number, top: number): Opening[] {
   return [
@@ -134,19 +134,32 @@ const bus: Vehicle = {
   seats: busSeats,
 }
 
-export const VEHICLES: Record<VehicleId, Vehicle> = {
+/** Someone on foot, so the map and timeline can treat a walk like any other trip. */
+const walk: Vehicle = {
+  id: 'walk',
+  label: 'On foot',
+  width: 0.5,
+  length: 0.4,
+  height: 1.6,
+  openings: [],
+  seats: [{ id: 'walker', label: 'You', x: 0, y: 0, facing: 0 }],
+}
+
+export const VEHICLES: Record<RideId, Vehicle> = {
   car,
   van,
   jeepney,
   bus,
 }
 
+export const vehicleOf = (id: VehicleId): Vehicle => (id === 'walk' ? walk : VEHICLES[id])
+
 /**
  * Road time compared with a car, allowing for stops and slower driving. Estimates, not measurements.
  * The bus is set from a local rider's 4 hours for Naga to Caramoan; the van and jeepney are fitted to
  * times in travel guides (Legazpi to Donsol: van 1.5 h, jeepney 2 h).
  */
-export const ROAD_TIME_FACTOR: Record<VehicleId, number> = {
+export const ROAD_TIME_FACTOR: Record<RideId, number> = {
   car: 1,
   van: 1.5,
   jeepney: 1.7,

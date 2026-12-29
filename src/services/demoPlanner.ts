@@ -7,7 +7,7 @@ import {
 import { analyseTrip } from '@/core/exposure'
 import { buildSamples } from '@/core/samples'
 import type { LngLat, Route } from '@/core/types'
-import { VEHICLES } from '@/core/vehicles'
+import { vehicleOf } from '@/core/vehicles'
 
 const EARTH_RADIUS_M = 6_371_008.8
 const DEMO_SPEED_MPS = (40 * 1000) / 3600 // 40 km/h
@@ -64,7 +64,7 @@ export function createDemoPlanner(): Planner {
       }
 
       const samples = buildSamples(route, request.departMs, request.traffic)
-      const vehicle = VEHICLES[request.vehicleId]
+      const vehicle = vehicleOf(request.vehicleId)
       const result = analyseTrip(vehicle, samples)
 
       return { route, samples, result }

@@ -90,6 +90,9 @@ export default function App({
     setRate(playbackRate(view, distanceM))
   }, [setRate, view, distanceM])
 
+  // The far moving view is only offered for vehicles
+  if (view === 'follow' && trip.vehicleId === 'walk') setView('roof')
+
   function chooseView(next: MapViewMode) {
     setView(next)
     // On a phone the moving views need the screen; the verdict stays in sight on the sheet
@@ -156,7 +159,7 @@ export default function App({
 
         {plan && (
           <div className="slide-in-top pointer-events-none absolute top-[68px] right-2.5 z-10 md:top-3 md:right-14">
-            <ViewSwitch view={view} onChange={chooseView} />
+            <ViewSwitch view={view} onFoot={trip.vehicleId === 'walk'} onChange={chooseView} />
           </div>
         )}
 
@@ -164,6 +167,7 @@ export default function App({
           <div className="pointer-events-none absolute top-[68px] left-2.5 z-10 md:top-20 md:left-[calc(var(--panel-w)+24px)] lg:top-3">
             <SunAngle
               samples={plan.samples}
+              onFoot={trip.vehicleId === 'walk'}
               subscribePlayback={playback.subscribe}
               getExactIndex={playback.getExactIndex}
             />

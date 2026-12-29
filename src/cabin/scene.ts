@@ -2,7 +2,7 @@ import type * as THREE from 'three'
 import { seatExposure } from '@/core/exposure'
 import { sunPosition, sunVector } from '@/core/sun'
 import type { Face, Sample, Seat, SunPosition, Vec3, Vehicle, VehicleId } from '@/core/types'
-import { VEHICLES } from '@/core/vehicles'
+import { vehicleOf } from '@/core/vehicles'
 import { exposureToStep } from '@/map/routeLayer'
 import type { MapTheme } from '@/map/style'
 import {
@@ -168,7 +168,7 @@ export function createCabinScene(
 ): CabinSceneController {
   let theme: MapTheme = initial.theme
   let palette = readCabinPalette(theme)
-  let vehicle: Vehicle = VEHICLES[initial.vehicleId]
+  let vehicle: Vehicle = vehicleOf(initial.vehicleId)
   let activeSeatId: string | null = initial.activeSeatId
   let zoomMode: CabinZoomMode =
     initial.vehicleId === 'car'
@@ -691,7 +691,7 @@ export function createCabinScene(
 
   return {
     setVehicle(vehicleId: VehicleId, nextZoomMode?: CabinZoomMode) {
-      const next = VEHICLES[vehicleId]
+      const next = vehicleOf(vehicleId)
       const resolvedMode: CabinZoomMode =
         vehicleId === 'car'
           ? 'whole'

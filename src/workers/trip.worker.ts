@@ -7,6 +7,7 @@ import { buildSamples } from '../core/samples'
 import { addSlopes } from '../core/slope'
 import type { Sample } from '../core/types'
 import { ROAD_TIME_FACTOR, VEHICLES } from '../core/vehicles'
+import { planWalk } from './walkPlan'
 import { loadTerrain } from './terrainTiles'
 
 export interface WorkerPlanRequest {
@@ -94,6 +95,11 @@ async function addMountainShade(samples: Sample[]): Promise<boolean> {
 
 async function handleRequest({ id, request }: WorkerPlanRequest): Promise<void> {
   try {
+    if (request.vehicleId === 'walk') {
+      const plan = await planWalk(request.from, request.to, request.departMs, getRouter, addMountainShade)
+      workerSelf.postMessage({ id, ok: true, plan })
+      return
+    }
     const router = await getRouter()
     const route = router.route(request.from, request.to)
     const roadTimeFactor = request.traffic * ROAD_TIME_FACTOR[request.vehicleId]

@@ -6,6 +6,7 @@ const VEHICLE_HEADINGS: Record<VehicleId, string> = {
   van: 'Inside the van',
   jeepney: 'Inside the jeepney',
   bus: 'Inside the bus',
+  walk: 'On foot',
 }
 
 const DIRECTION_SECTORS = [

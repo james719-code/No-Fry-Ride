@@ -33,7 +33,7 @@ export function GoodToKnowSection() {
                 Clear sky only
               </dt>
               <dd className="mt-2 text-base leading-relaxed text-[#E7F5F7]">
-                Models direct sun against the road and its slopes, the cabin windows and the larger mountains. It does not factor in clouds, shade from buildings, trees or small hills, window tint, or live traffic. It assumes about half the seats are taken.
+                Models direct sun against the road and its slopes, the cabin windows and the larger mountains. It does not factor in clouds, window tint, small hills or live traffic. Shade from buildings and trees is counted only for walks in town. It assumes about half the seats are taken.
               </dd>
             </div>
 

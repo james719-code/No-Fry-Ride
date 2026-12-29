@@ -1,4 +1,4 @@
-import { Bus, Navigation, Route } from 'lucide-react'
+import { Bus, Footprints, Navigation, Route } from 'lucide-react'
 import type { MapViewMode } from './views'
 
 const VIEWS = [
@@ -7,19 +7,26 @@ const VIEWS = [
   { mode: 'roof', label: 'Roof', name: 'Sun view from the roof', Icon: Bus },
 ] as const
 
+/** On foot the distances are short, so there is one close view instead of two. */
+const WALK_VIEWS = [
+  VIEWS[0],
+  { mode: 'roof', label: 'Street', name: 'Walk along the street', Icon: Footprints },
+] as const
+
 export interface ViewSwitchProps {
   view: MapViewMode
+  onFoot?: boolean
   onChange: (view: MapViewMode) => void
 }
 
-export function ViewSwitch({ view, onChange }: ViewSwitchProps) {
+export function ViewSwitch({ view, onFoot = false, onChange }: ViewSwitchProps) {
   return (
     <div
       role="group"
       aria-label="Map view"
       className="pointer-events-auto flex flex-col gap-0.5 rounded-2xl bg-card p-1 shadow-[var(--float-shadow)] md:flex-row"
     >
-      {VIEWS.map(({ mode, label, name, Icon }) => (
+      {(onFoot ? WALK_VIEWS : VIEWS).map(({ mode, label, name, Icon }) => (
         <button
           key={mode}
           type="button"

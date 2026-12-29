@@ -23,6 +23,7 @@ const ERROR_MESSAGES: Record<TripErrorCode, string> = {
   'no-route': 'No road route between these places.',
   'outside-bicol': 'Pick places inside the Bicol Region.',
   'same-place': 'Pick two different places.',
+  'too-far-to-walk': 'That is too far to walk. Pick places within 10 km, or choose a vehicle.',
   'data-missing': 'The road map did not load. Reload the page to try again.',
 }
 

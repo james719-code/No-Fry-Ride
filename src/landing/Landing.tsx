@@ -107,7 +107,7 @@ export default function Landing() {
 
           <div className="space-y-2.5 border-t border-white/15 pt-6">
             <p id="credits" className="max-w-3xl text-sm leading-relaxed text-[#CFE0EC]">
-              Map and terrain data credits: OpenStreetMap contributors, Protomaps, GeoNames, Mapzen/USGS/NOAA terrain, and geoBoundaries.
+              Map and terrain data credits: OpenStreetMap contributors, Protomaps, Overture Maps Foundation, Microsoft, Google Open Buildings, tree heights by WRI and Meta, GeoNames, Mapzen/USGS/NOAA terrain, and geoBoundaries.
             </p>
             <p className="max-w-3xl text-sm leading-relaxed text-[#CFE0EC]">
               Terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.

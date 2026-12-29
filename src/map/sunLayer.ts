@@ -2,7 +2,7 @@ import type * as maplibregl from 'maplibre-gl'
 import type * as THREE from 'three'
 import { sunPosition, sunVector } from '@/core/sun'
 import type { Sample, SunPosition, Vehicle, VehicleId } from '@/core/types'
-import { VEHICLES } from '@/core/vehicles'
+import { vehicleOf } from '@/core/vehicles'
 import { PH_OFFSET_MS } from '@/hooks/phTime'
 import type { BusSystem } from '@/landing/hero/bus'
 import { boxShadow } from './shadow'
@@ -115,18 +115,45 @@ function disposeObjectTree(root: THREE.Object3D): void {
  * - bus: bright yellow body with red band, light roof + AC pod, dark windows
  * - jeepney: chrome silver body, red roof rack, colourful side stripes, dark windows
  */
+/** Sets how large the walker looks on the map: they are shown as if this many metres long. */
+const WALKER_SHOWN_M = 3.4
+
+/** Someone walking with an umbrella, facing the way they go (-z). */
+function buildWalkerMesh(Three: typeof THREE): VehicleBuildResult {
+  const group = new Three.Group()
+  const part = (geometry: THREE.BufferGeometry, color: number, x: number, y: number, z: number, tilt = 0): void => {
+    const mesh = new Three.Mesh(geometry, new Three.MeshLambertMaterial({ color, side: Three.DoubleSide }))
+    mesh.position.set(x, y, z)
+    mesh.rotation.x = tilt
+    group.add(mesh)
+  }
+  const skin = 0xb97a56
+  part(new Three.CapsuleGeometry(0.085, 0.62, 4, 10), 0x22304f, -0.1, 0.42, -0.12, 0.32)
+  part(new Three.CapsuleGeometry(0.085, 0.62, 4, 10), 0x22304f, 0.1, 0.42, 0.12, -0.32)
+  part(new Three.CapsuleGeometry(0.19, 0.36, 6, 14), 0xec4e3f, 0, 1.05, 0)
+  part(new Three.SphereGeometry(0.135, 16, 12), skin, 0, 1.52, 0)
+  part(new Three.SphereGeometry(0.145, 16, 10, 0, Math.PI * 2, 0, Math.PI / 1.9), 0x2a1c16, 0, 1.54, 0.02)
+  part(new Three.CapsuleGeometry(0.055, 0.46, 4, 8), skin, -0.25, 1.03, 0.06, -0.35)
+  part(new Three.CapsuleGeometry(0.055, 0.3, 4, 8), skin, 0.24, 1.14, -0.1, 0.9)
+  part(new Three.CylinderGeometry(0.014, 0.014, 0.95, 6), 0x3a3f47, 0.24, 1.6, -0.2)
+  part(new Three.SphereGeometry(0.68, 20, 8, 0, Math.PI * 2, 0, Math.PI / 3), 0xf7c52b, 0.16, 1.62, -0.14)
+  return { group, totalLength: WALKER_SHOWN_M }
+}
+
 function buildVehicleMesh(
   Three: typeof THREE,
   vehicle: Vehicle,
 ): VehicleBuildResult {
   const group = new Three.Group()
   const { width, length, height, openings, id } = vehicle
+  if (id === 'walk') return buildWalkerMesh(Three)
 
   const bodyColors: Record<VehicleId, number> = {
     car: 0xec4e3f, // Coral red
     van: 0xf7f8fa, // Crisp white
     jeepney: 0xdbe4ee, // Bright chrome silver
     bus: 0xf7c52b, // Bright provincial yellow
+    walk: 0xec4e3f,
   }
 
   const bodyMat = new Three.MeshLambertMaterial({ color: bodyColors[id] })
@@ -438,7 +465,7 @@ export function createSunLayer(
 
   let vehicleRoot: THREE.Group | null = null
   let activeVehicleMesh: THREE.Group | null = null
-  let activeVehicleLength = VEHICLES[initial.vehicleId].length
+  let activeVehicleLength = vehicleOf(initial.vehicleId).length
 
   let domeRoot: THREE.Group | null = null
   let sunDiscGroup: THREE.Group | null = null
@@ -499,14 +526,14 @@ export function createSunLayer(
 
   function updateShadow(sample: Sample, sun: SunPosition): void {
     if (!shadowMesh) return
-    const vehicle = VEHICLES[currentVehicleId]
+    const vehicle = vehicleOf(currentVehicleId)
     const outline =
-      closeUp && (sample.openSky ?? 1) > 0
+      closeUp && (sample.lit ?? sample.openSky ?? 1) > 0
         ? boxShadow(
             {
               width: vehicle.width,
-              front: activeVehicleLength / 2,
-              back: activeVehicleLength / 2,
+              front: (currentVehicleId === 'walk' ? vehicle.length : activeVehicleLength) / 2,
+              back: (currentVehicleId === 'walk' ? vehicle.length : activeVehicleLength) / 2,
               height: vehicle.height + 0.5,
             },
             sunVector(sun, sample.heading),
@@ -527,7 +554,7 @@ export function createSunLayer(
       disposeObjectTree(activeVehicleMesh)
       activeVehicleMesh = null
     }
-    const built = buildVehicleMesh(Three, VEHICLES[currentVehicleId])
+    const built = buildVehicleMesh(Three, vehicleOf(currentVehicleId))
     activeVehicleMesh = built.group
     activeVehicleLength = built.totalLength
     vehicleRoot.add(activeVehicleMesh)
@@ -871,7 +898,7 @@ export function createSunLayer(
         sunDirVec.set(sx, sy, sz).normalize()
         rayQuat.setFromUnitVectors(upAxis, sunDirVec)
         sunRayMesh.quaternion.copy(rayQuat)
-        sunRayMesh.visible = (currentSample.openSky ?? 1) > 0
+        sunRayMesh.visible = (currentSample.lit ?? currentSample.openSky ?? 1) > 0
 
         arcMat.opacity = 0.88
         hourDotMat.opacity = 0.9

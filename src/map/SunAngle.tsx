@@ -5,11 +5,13 @@ import { CENTRE, HORIZON_R, readSun } from './sunReading'
 
 export interface SunAngleProps {
   samples: readonly Sample[]
+  /** Draws a person in the middle instead of a vehicle. */
+  onFoot?: boolean
   subscribePlayback: (listener: PlaybackFrameListener) => () => void
   getExactIndex: () => number
 }
 
-export function SunAngle({ samples, subscribePlayback, getExactIndex }: SunAngleProps) {
+export function SunAngle({ samples, onFoot = false, subscribePlayback, getExactIndex }: SunAngleProps) {
   const heightRef = useRef<HTMLParagraphElement | null>(null)
   const sideRef = useRef<HTMLParagraphElement | null>(null)
   const sunRef = useRef<SVGCircleElement | null>(null)
@@ -51,10 +53,17 @@ export function SunAngle({ samples, subscribePlayback, getExactIndex }: SunAngle
       <svg viewBox="0 0 72 72" className="size-[60px] shrink-0" aria-hidden="true">
         <circle cx={CENTRE} cy={CENTRE} r={HORIZON_R} fill="var(--muted)" stroke="var(--border)" strokeWidth="1.5" />
         <circle cx={CENTRE} cy={CENTRE} r={HORIZON_R / 2} fill="none" stroke="var(--border)" strokeDasharray="2 3" />
+        {onFoot ? (
+          <g>
+            <ellipse cx={CENTRE} cy={CENTRE} rx="11" ry="6" fill="var(--primary)" />
+            <circle cx={CENTRE} cy={CENTRE - 1} r="4.5" fill="var(--exposure-2)" />
+          </g>
+        ) : (
         <g transform="translate(9 9) scale(0.75)">
         <path d="M29.5 50V26.5Q29.5 20 36 20T42.5 26.5V50Q42.5 52 40.5 52H31.5Q29.5 52 29.5 50Z" fill="var(--primary)" />
         <path d="M31.8 29.5Q36 26.5 40.2 29.5V26.8Q39.5 23 36 23T31.8 26.8Z" fill="var(--exposure-2)" />
         </g>
+        )}
         <line ref={rayRef} x1={CENTRE} y1={CENTRE} x2={CENTRE} y2={CENTRE} stroke="var(--sun)" strokeWidth="2.5" strokeLinecap="round" />
         <circle ref={sunRef} r="6" fill="#FFC93C" stroke="var(--sun)" strokeWidth="2" />
       </svg>

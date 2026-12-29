@@ -2,7 +2,7 @@ import type { Place } from '@/core/api'
 import type { VehicleId } from '@/core/types'
 import { PH_OFFSET_MS } from '@/hooks/phTime'
 
-const VALID_VEHICLES = new Set<VehicleId>(['car', 'van', 'jeepney', 'bus'])
+const VALID_VEHICLES = new Set<VehicleId>(['car', 'van', 'jeepney', 'bus', 'walk'])
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 const MONTHS = [
@@ -25,6 +25,7 @@ const VEHICLE_SHORT_NAMES: Record<VehicleId, string> = {
   van: 'Van',
   jeepney: 'Jeepney',
   bus: 'Bus',
+  walk: 'Walk',
 }
 
 function normalizePlaceName(value: string): string {
@@ -114,5 +115,5 @@ export function formatTripSummaryMeta(
   const period = hours24 >= 12 ? 'PM' : 'AM'
   const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12
 
-  return `${weekday} ${day} ${month}, ${hours12}:${minutes} ${period} · ${VEHICLE_SHORT_NAMES[vehicleId]} · ${trafficLabel(traffic)}`
+  return `${weekday} ${day} ${month}, ${hours12}:${minutes} ${period} · ${VEHICLE_SHORT_NAMES[vehicleId]}${vehicleId === 'walk' ? '' : ` · ${trafficLabel(traffic)}`}`
 }

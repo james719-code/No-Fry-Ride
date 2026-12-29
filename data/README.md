@@ -50,6 +50,19 @@ node data/build-places.mjs
 - Input: `data/source/places.json`, `data/source/municipalities.json`, `data/source/provinces.geojson`, and Overpass API (`out center`) split into 6 boxes cached in `data/raw/places/box-{i}.json.gz`.
 - Output: `public/map/places.json` — compact array of `[name, kind, area, lng, lat, rank]` (under 4 MB), starting with the 114 Bicol cities and towns ranked by population, followed by named OSM villages, landmarks, transport hubs, and amenities deduplicated within 300 m.
 
+### 5. `data/walk/` (walking shade)
+Needs Python 3.13 with `pip install duckdb rasterio numpy`. Run in this order:
+
+```bash
+node data/walk/pull-footpaths.mjs
+node data/walk/find-height-tiles.mjs
+python data/walk/pull.py
+python data/walk/build.py
+```
+
+- Input: Overture building outlines, Google Open Buildings 2.5D heights, WRI and Meta tree heights (only windows around the 114 towns are read), OpenStreetMap footpaths, and the streets in `data/raw/roads/`.
+- Output: `public/map/walk/{town id}.bin.gz` and `index.json`. The file layout is described at the top of `build.py`; the reader is `parseWalkTown` in `src/core/walk.ts`.
+
 ## Libraries (`data/lib/`)
 - `geo.mjs` — point-in-polygon with holes, Web Mercator tile math, geodesic distance, and grid-indexed region proximity checks (`createRegionIndex`).
 - `bundle.mjs` — `packBundle`, `readBundle`, `bundleNameForTile`.

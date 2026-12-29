@@ -30,6 +30,8 @@ export interface Sample {
   ferry: boolean
   /** Share of the sun that clears the mountains, 0..1. Left out means open sky. */
   openSky?: number
+  /** On foot: how much sun reaches the walker past buildings, trees and mountains, 0 to 1. */
+  lit?: number
   /** How steeply the road climbs ahead, as rise over run; negative is downhill. Left out means level. */
   slope?: number
 }
@@ -65,7 +67,9 @@ export interface Seat {
   isDriver?: boolean
 }
 
-export type VehicleId = 'car' | 'van' | 'jeepney' | 'bus'
+export type RideId = 'car' | 'van' | 'jeepney' | 'bus'
+/** How someone travels: in a vehicle, or on foot. */
+export type VehicleId = RideId | 'walk'
 
 export interface Vehicle {
   id: VehicleId

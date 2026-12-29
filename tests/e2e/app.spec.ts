@@ -191,3 +191,34 @@ test('the bus interior follows the chosen seat and the time', async ({ page }) =
   await cabin.screenshot({ path: 'test-results/bus-whole.png' })
   expect(seen.errors).toEqual([])
 })
+
+for (const width of [1280, 375]) {
+  test(`a walk in Goa names the shady side at ${width}px`, async ({ page }) => {
+    const seen = watch(page)
+    await page.setViewportSize({ width, height: 812 })
+    await page.goto('/plan/')
+    await page.locator('input[type=date]').fill('2026-12-29')
+    await page.locator('input[type=time]').fill('15:30')
+    await page.getByRole('radio', { name: 'Walk', exact: true }).check({ force: true })
+    await page.screenshot({ path: `test-results/walk-form-${width}.png` })
+    for (const [box, name] of [[0, 'Partido State University'], [1, 'Goa Integrated Central Terminal']] as const) {
+      await page.getByRole('combobox').nth(box).fill(name)
+      await page.getByRole('option').first().click()
+    }
+    await expect(verdict(page)).toContainText(/min on foot, with \d+ min in the sun/)
+    await expect(page.getByRole('heading', { name: 'Which side to walk on' })).toBeAttached()
+    await expect(page.getByText(/^(Left|Right) side of Burgos Street$/).first()).toBeAttached()
+    await expect(page.getByText(/Shade in Goa is estimated from [\d,]+ mapped buildings/)).toBeAttached()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    expect(seen.errors).toEqual([])
+    expect(seen.outside).toEqual([])
+  })
+}
+
+test('a walk without shade data says so, and a very long one is refused', async ({ page }) => {
+  await page.goto('/plan/?from=Goa&to=Tigaon&vehicle=walk')
+  await expect(page.getByText(/both places are in the same town/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Which side to walk on' })).toHaveCount(0)
+  await page.goto('/plan/?from=Naga%20City&to=Caramoan&vehicle=walk')
+  await expect(page.getByText(/too far to walk/i)).toBeVisible()
+})

@@ -21,6 +21,7 @@ No-Fry Ride tells a passenger travelling in the Bicol Region which seat in a car
 - At each step, the sun's azimuth and elevation are calculated and rotated into the vehicle's own frame.
 - Uphill and downhill roads tilt the vehicle, using the slope of the road averaged over about 300 m.
 - The land toward the sun is checked against the terrain, so a mountain that hides a low sun counts as shade.
+- **On foot:** inside a town, the skyline of buildings and trees is worked out ahead of time for both sides of every street. The app compares the fastest way with a shadier one and names the side to walk on.
 - For every seat, rays from head, torso, and lap are tested against the vehicle's window openings so light never passes through walls or the roof.
 - Passenger seats are ranked by weighted sun time across the road part of the trip, and the shadiest seats are recommended.
 
@@ -28,7 +29,9 @@ No-Fry Ride tells a passenger travelling in the Bicol Region which seat in a car
 
 - Covers the Bicol Region only.
 - Assumes a clear sky with no clouds.
-- Ignores shade from trees, buildings, overhangs, and window tint.
+- In vehicles, shade from trees, buildings, overhangs and window tint is ignored.
+- Shady walks cover the area around each town centre. Elsewhere the app only shows the way and says it has no shade data.
+- Walking shade is an estimate: outlines and heights come from satellite images, are a few metres off, and miss awnings and new buildings.
 - Travel times are estimates: assumed speeds by road type, slower for vans, buses and jeepneys, with a manual traffic setting instead of live traffic.
 - Vehicle dimensions, window openings, and seat layouts are typical estimates, not exact blueprints.
 - Sideways tilt on banked curves is not counted, and hills do not change the travel time.
@@ -66,7 +69,7 @@ Copyright © 2026 James Ryan Gallego. The project's own code and artwork have no
 
 This does not cover other people's work, which keeps its own terms:
 
-- **Map data:** the road, place and map files built from OpenStreetMap are available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Anyone sharing them must keep the credit and that licence.
+- **Map data:** the road, walking, place and map files built from OpenStreetMap and Overture are available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Anyone sharing them must keep the credit and that licence.
 - **Terrain, town and boundary data:** see the credits below.
 - **Software libraries and fonts:** MIT, ISC, BSD, Apache 2.0 and SIL Open Font License, as stated in each package.
 
@@ -75,6 +78,9 @@ This does not cover other people's work, which keeps its own terms:
 - Map features, roads, and place names: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License (ODbL).
 - Town and city locations: [GeoNames](https://www.geonames.org/about.html), under CC BY 4.0.
 - Town codes and 2024 census populations: [Philippine Statistics Authority](https://psa.gov.ph/).
+- Building outlines for walking shade: [Overture Maps Foundation](https://overturemaps.org/), from © OpenStreetMap contributors, Microsoft and Google Open Buildings, under the ODbL.
+- Building heights: Google Open Buildings 2.5D Temporal (2023), used under the ODbL.
+- Tree heights: High Resolution Canopy Height Maps by WRI and Meta, under CC BY 4.0, simplified for this app.
 - Vector map tiles: Protomaps.
 - Terrain elevation: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. Anyone passing on the terrain files in `public/map` must follow the same [licence](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf), including these notices.
 - Terrain around the region: SRTM and GMTED2010 courtesy of the U.S. Geological Survey, and ETOPO1 courtesy of NOAA, via [Mapzen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).

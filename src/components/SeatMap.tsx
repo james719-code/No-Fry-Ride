@@ -6,7 +6,7 @@ import type {
   Vehicle,
   VehicleId,
 } from '@/core/types'
-import { VEHICLES } from '@/core/vehicles'
+import { vehicleOf } from '@/core/vehicles'
 import {
   computeVehicleLayout,
   exposureStep,
@@ -100,7 +100,7 @@ export function SeatMap({
   selectedSeatId,
   onSelectSeat,
 }: SeatMapProps) {
-  const vehicle: Vehicle = VEHICLES[vehicleId]
+  const vehicle: Vehicle = vehicleOf(vehicleId)
   const seatRefs = useRef<Map<string, SVGGElement>>(new Map())
 
   const layout = useMemo(() => computeVehicleLayout(vehicle), [vehicle])

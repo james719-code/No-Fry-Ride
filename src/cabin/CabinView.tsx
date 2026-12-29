@@ -3,7 +3,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { seatExposure } from '@/core/exposure'
 import { sunPosition, sunVector } from '@/core/sun'
 import type { Sample, VehicleId } from '@/core/types'
-import { VEHICLES } from '@/core/vehicles'
+import { vehicleOf } from '@/core/vehicles'
 import { interpolateSample, type PlaybackFrameListener } from '@/hooks/usePlayback'
 import type { MapTheme } from '@/map/style'
 import {
@@ -70,7 +70,7 @@ function computeStatusForSample(
   if (sample.ferry) return 'On the ferry'
   const sun = sunPosition(sample.timeMs, sample.lng, sample.lat)
   const dir = sunVector(sun, sample.heading, sample.slope)
-  const vehicle = VEHICLES[vehicleId]
+  const vehicle = vehicleOf(vehicleId)
   const seat =
     (activeSeatId ? vehicle.seats.find((s) => s.id === activeSeatId) : undefined) ??
     vehicle.seats.find((s) => !s.isDriver) ??

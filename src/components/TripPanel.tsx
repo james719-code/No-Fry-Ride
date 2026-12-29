@@ -8,13 +8,14 @@ import { SeatMap } from '@/components/SeatMap'
 import { SiteNav } from '@/components/SiteNav'
 import { VehicleTrafficControls } from '@/components/VehicleTrafficControls'
 import { busLinesNote, formatTripDuration, mountainNote, sunTimesNote } from '@/components/tripFacts'
+import { WalkDetails, WalkVerdict } from '@/components/WalkPanel'
 import { VerdictPanel } from '@/components/VerdictPanel'
 import { formatTripSummaryMeta, parsePlanParams } from '@/components/planParams'
 import { seatAdvice } from '@/components/verdict'
 import { Button } from '@/components/ui/button'
 import type { Place } from '@/core/api'
 import type { Vehicle } from '@/core/types'
-import { VEHICLES } from '@/core/vehicles'
+import { vehicleOf } from '@/core/vehicles'
 import type { PlaybackFrameListener } from '@/hooks/usePlayback'
 import type { UseTripResult } from '@/hooks/useTrip'
 
@@ -62,17 +63,21 @@ export function TripPanel({
     }
   }, [places, initialSearch, applyInitialParams])
 
-  const vehicle: Vehicle = VEHICLES[trip.vehicleId]
+  const vehicle: Vehicle = vehicleOf(trip.vehicleId)
 
   const advice = useMemo(
     () =>
-      trip.plan
+      trip.plan && !trip.plan.walk && trip.vehicleId !== 'walk'
         ? seatAdvice(trip.plan.result, vehicle, trip.selectedSeatId)
         : null,
-    [trip.plan, vehicle, trip.selectedSeatId],
+    [trip.plan, trip.vehicleId, vehicle, trip.selectedSeatId],
   )
 
   const hasPlan = Boolean(trip.plan)
+  const onFoot = trip.vehicleId === 'walk'
+  // Until the new plan arrives, the old one may still be for the other way of travelling
+  const walkPlan = onFoot && trip.plan?.walk ? trip.plan : null
+  const ridePlan = !onFoot && !trip.plan?.walk ? trip.plan : null
   const activeSeatId = trip.selectedSeatId ?? trip.plan?.result.bestSeatId ?? null
   const showOpenForm = !hasPlan || isEditing
   const busLines = busLinesNote(trip.vehicleId, trip.from?.name, trip.to?.name)
@@ -111,16 +116,17 @@ export function TripPanel({
               Where are you headed?
             </h1>
             <p className="mt-1.5 text-[15px] text-muted-foreground">
-              Find the shady seat for your trip in Bicol.
+              {onFoot ? 'Find the shadier way to walk in your Bicol town.' : 'Find the shady seat for your trip in Bicol.'}
             </p>
           </>
         )}
       </header>
 
       {/* 1. Verdict leads once planned (or error / loading) */}
-      {(hasPlan || trip.error || trip.loading) && (
+      {walkPlan && !trip.error && <WalkVerdict plan={walkPlan} loading={trip.loading} />}
+      {(!walkPlan || trip.error) && (hasPlan || trip.error || trip.loading) && (
         <VerdictPanel
-          plan={trip.plan}
+          plan={ridePlan}
           advice={advice}
           loading={trip.loading}
           error={trip.error}
@@ -187,13 +193,22 @@ export function TripPanel({
       {trip.plan && showOpenForm && tripFacts}
 
       {/* 3. 3D view of the seats, high up so it is seen without scrolling */}
-      {trip.plan &&
-        trip.plan.samples.length > 0 &&
+      {walkPlan && (
+        <WalkDetails
+          plan={walkPlan}
+          shadiest={trip.shadiest}
+          choice={trip.walkChoice}
+          onChoose={trip.setWalkChoice}
+        />
+      )}
+
+      {ridePlan &&
+        ridePlan.samples.length > 0 &&
         subscribePlayback &&
         getExactIndex && (
           <CabinView
             vehicleId={trip.vehicleId}
-            samples={trip.plan.samples}
+            samples={ridePlan.samples}
             activeSeatId={activeSeatId}
             activeSeatLabel={trip.selectedSeatId ? 'You' : 'Best'}
             subscribePlayback={subscribePlayback}
@@ -203,13 +218,13 @@ export function TripPanel({
         )}
 
       {/* 4. Seat map */}
-      <SeatMap
+      {!onFoot && <SeatMap
         vehicleId={trip.vehicleId}
-        result={trip.plan?.result ?? null}
+        result={ridePlan?.result ?? null}
         goodSeatIds={advice?.goodSeatIds ?? []}
         selectedSeatId={trip.selectedSeatId}
         onSelectSeat={trip.setSelectedSeatId}
-      />
+      />}
     </div>
   )
 }

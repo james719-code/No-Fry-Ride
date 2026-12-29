@@ -24,6 +24,7 @@ const VALID_ERROR_CODES = new Set<TripErrorCode>([
   'outside-bicol',
   'same-place',
   'data-missing',
+  'too-far-to-walk',
 ])
 
 function extractErrorCode(err: unknown): TripErrorCode | null {
@@ -45,6 +46,8 @@ function clampTraffic(value: number): number {
   const clamped = Math.min(MAX_TRAFFIC, Math.max(MIN_TRAFFIC, value))
   return Math.round(clamped * 100) / 100
 }
+
+export type WalkChoice = 'shade' | 'fast'
 
 interface SettledPlan {
   key: string
@@ -74,6 +77,10 @@ export interface UseTripResult {
   traffic: number
   selectedSeatId: string | null
   plan: TripPlan | null
+  /** On foot: the shadier plan while a faster one exists too. */
+  shadiest: TripPlan | null
+  walkChoice: WalkChoice
+  setWalkChoice: (choice: WalkChoice) => void
   loading: boolean
   error: TripErrorCode | null
   setFrom: (place: Place | null) => void
@@ -118,6 +125,7 @@ export function useTrip(
     clampTraffic(initialTraffic),
   )
 
+  const [walkChoice, setWalkChoice] = useState<WalkChoice>('shade')
   const [settled, setSettled] = useState<SettledPlan | null>(null)
   const requestSeqRef = useRef(0)
   const skipDebounceOnceRef = useRef(false)
@@ -265,7 +273,9 @@ export function useTrip(
     settled.key === requestKey &&
     settled.planner === planner
 
-  const plan = requestKey !== null && settled ? settled.plan : null
+  const planned = requestKey !== null && settled ? settled.plan : null
+  const fastest = planned?.walk?.fastest
+  const plan = fastest && walkChoice === 'fast' ? fastest : planned
   const error = isCurrent ? settled.error : null
   const loading = requestKey !== null && !isCurrent
 
@@ -277,6 +287,9 @@ export function useTrip(
     traffic,
     selectedSeatId,
     plan,
+    shadiest: fastest ? planned : null,
+    walkChoice,
+    setWalkChoice,
     loading,
     error,
     setFrom,
