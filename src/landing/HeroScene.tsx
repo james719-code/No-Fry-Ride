@@ -120,6 +120,7 @@ export function HeroScene() {
           container: host,
           initialState: latestDemoRef.current,
           reducedMotion: mql?.matches ?? false,
+          isCancelled: () => !active,
           onReady: () => {
             if (active) setSceneReady(true)
           },

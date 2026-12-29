@@ -3,7 +3,7 @@ import {
   sunDirectionThree,
   type BusDemoState,
 } from '../sunModel'
-import { createProvincialBus, type BusSystem } from './bus'
+import { loadProvincialBus, type BusSystem } from './bus'
 import { createBicolLandscape, type LandscapeSystem } from './landscape'
 import { loadMayonSystem, type MayonSystem } from './mayon'
 import { createSkyDome, type SkySystem } from './sky'
@@ -20,6 +20,8 @@ export interface MountHeroOptions {
   initialState: BusDemoState
   reducedMotion: boolean
   onReady?: () => void
+  /** True once the page no longer wants the scene, so a late download does not start it. */
+  isCancelled?: () => boolean
 }
 
 const DRIVE_SPEED_MPS = 7.4
@@ -37,6 +39,16 @@ export async function mountHeroScene(
   const width = Math.max(1, container.clientWidth)
   const height = Math.max(1, container.clientHeight)
   const isPhone = width < 768
+  const [busSystem, landscapeSystem]: [BusSystem, LandscapeSystem] = await Promise.all([
+    loadProvincialBus(Three),
+    createBicolLandscape(Three, { isPhone }),
+  ])
+  const abandon = () => {
+    busSystem.dispose()
+    landscapeSystem.dispose()
+    return null
+  }
+  if (options.isCancelled?.()) return abandon()
 
   let renderer: THREE.WebGLRenderer
   try {
@@ -46,16 +58,17 @@ export async function mountHeroScene(
       powerPreference: 'high-performance',
     })
   } catch {
-    return null
+    return abandon()
   }
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75))
   renderer.setSize(width, height, false)
   renderer.outputColorSpace = Three.SRGBColorSpace
-  renderer.toneMapping = Three.ACESFilmicToneMapping
+  renderer.toneMapping = Three.NeutralToneMapping
   renderer.toneMappingExposure = options.initialState.sky.toneExposure
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = Three.PCFSoftShadowMap
+  renderer.shadowMap.autoUpdate = false // see renderFrame
 
   const canvas = renderer.domElement
   canvas.className = 'hero-canvas'
@@ -105,10 +118,25 @@ export async function mountHeroScene(
   const skySystem: SkySystem = createSkyDome(Three)
   scene.add(skySystem.mesh)
 
-  const busSystem: BusSystem = createProvincialBus(Three)
+  // The paint, chrome and glass reflect this sky; redrawn only when the light has clearly changed
+  const reflectionSky = createSkyDome(Three)
+  const reflectionScene = new Three.Scene()
+  reflectionScene.add(reflectionSky.mesh)
+  const reflections = new Three.PMREMGenerator(renderer)
+  let reflectionTarget: THREE.WebGLRenderTarget | null = null
+  let reflectedMinutes = -Infinity
+  const updateReflections = (state: BusDemoState, sun: [number, number, number]) => {
+    if (Math.abs(state.minutes - reflectedMinutes) < 15) return
+    reflectedMinutes = state.minutes
+    reflectionSky.update(state.sky, sun, 0)
+    const next = reflections.fromScene(reflectionScene, 0.02, 1, 50000)
+    busSystem.setReflections(next.texture)
+    reflectionTarget?.dispose()
+    reflectionTarget = next
+  }
+
   scene.add(busSystem.group)
 
-  const landscapeSystem: LandscapeSystem = createBicolLandscape(Three, { isPhone })
   scene.add(landscapeSystem.group)
 
   let mayonSystem: MayonSystem | null = null
@@ -134,8 +162,8 @@ export async function mountHeroScene(
     } else {
       // Desktop widescreen: low 3/4 view, bus filling ~50% width in lower-center/right, headline on left over sky
       camera.fov = 34
-      camBasePos.set(12.2, 4.05, -13.6)
-      camBaseLook.set(-2.8, 2.3, 1.3)
+      camBasePos.set(12.6, 3.0, -13.4)
+      camBaseLook.set(-2.8, 2.35, 1.3)
     }
     camera.aspect = aspect
     camera.updateProjectionMatrix()
@@ -181,16 +209,17 @@ export async function mountHeroScene(
 
     // Half-white sky light keeps white paint white instead of blue-green
     hemiLight.color.set(state.sky.hemiSky).lerp(white, 0.55)
-    hemiLight.groundColor.set(state.sky.hemiGround).lerp(white, 0.25)
-    hemiLight.intensity = state.sky.hemiIntensity * 1.9
+    hemiLight.groundColor.set(state.sky.hemiGround).lerp(white, 0.3)
+    hemiLight.intensity = 0.45 + state.sky.hemiIntensity * 1.6
     bounceLight.color.set(state.sky.horizon).lerp(white, 0.5)
-    bounceLight.intensity = 0.55 + state.sky.hemiIntensity * 0.6
+    bounceLight.intensity = 0.4 + state.sky.hemiIntensity * 0.45
 
     fog.color.set(state.sky.fogColor)
     renderer.toneMappingExposure = state.sky.toneExposure * 0.9
 
     skySystem.update(state.sky, sunThree, elapsedSec)
     busSystem.updateExposure(state)
+    updateReflections(state, sunThree)
     mayonSystem?.update(state.sky, sunThree, elapsedSec)
   }
 
@@ -222,6 +251,7 @@ export async function mountHeroScene(
   let lastNow = performance.now()
   let elapsedSec = 0
 
+  let shadowTurn = false
   const renderFrame = (dt: number) => {
     const speed = reducedMotion ? 0 : DRIVE_SPEED_MPS
     elapsedSec += dt
@@ -250,9 +280,34 @@ export async function mountHeroScene(
     skySystem.update(currentState.sky, sunThree, elapsedSec)
     mayonSystem?.update(currentState.sky, sunThree, elapsedSec)
     busSystem.updateMotion(dt, speed, elapsedSec)
-    landscapeSystem.update(dt, speed, elapsedSec, currentState.sky, sunThree)
+    landscapeSystem.update(dt, speed, elapsedSec, currentState.sky, sunThree, camera.position)
 
+    // Shadows barely move between two frames, so every other frame reuses them
+    shadowTurn = !shadowTurn
+    if (shadowTurn || dt === 0) renderer.shadowMap.needsUpdate = true
     renderer.render(scene, camera)
+  }
+
+  // Slow device: step down sharpness and plant count until the ride is smooth
+  const maxPixelRatio = [1.75, 1.25, 1]
+  let quality = 0
+  let seenFrames = 0
+  let watchedFrames = 0
+  let watchedSec = 0
+  const watchSpeed = (frameSec: number) => {
+    // The first frames are slow everywhere while the graphics card prepares; long gaps mean the page was away
+    if (quality >= maxPixelRatio.length - 1 || ++seenFrames < 6 || frameSec > 3) return
+    watchedFrames++
+    watchedSec += frameSec
+    if (watchedSec < 1.5 || watchedFrames < 3) return
+    const framesPerSec = watchedFrames / watchedSec
+    watchedFrames = 0
+    watchedSec = 0
+    if (framesPerSec >= 38) return
+    quality = framesPerSec < 18 ? maxPixelRatio.length - 1 : quality + 1
+    seenFrames = 0
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio[quality]))
+    landscapeSystem.setPlantShare(quality === 1 ? 0.6 : 0.3)
   }
 
   const loop = (now: number) => {
@@ -260,8 +315,10 @@ export async function mountHeroScene(
       rafId = 0
       return
     }
-    const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000))
+    const frameSec = Math.max(0, (now - lastNow) / 1000)
+    const dt = Math.min(0.05, frameSec)
     lastNow = now
+    watchSpeed(frameSec)
     renderFrame(dt)
     rafId = requestAnimationFrame(loop)
   }
@@ -303,7 +360,7 @@ export async function mountHeroScene(
     if (disposed) return
     const w = Math.max(1, container.clientWidth)
     const h = Math.max(1, container.clientHeight)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio[quality]))
     renderer.setSize(w, h, false)
     applyCameraLayout(w, h)
     renderFrame(0)
@@ -315,7 +372,10 @@ export async function mountHeroScene(
     window.addEventListener('resize', handleResize)
   }
 
-  // Render first frame immediately and notify React to fade canvas in
+  // Prepare the graphics programs in the background, so the page stays responsive meanwhile
+  await renderer.compileAsync(scene, camera)
+
+  // Render the first frame and notify React to fade canvas in
   renderFrame(0)
   options.onReady?.()
   syncLoopState()
@@ -357,6 +417,9 @@ export async function mountHeroScene(
 
       skySystem.dispose()
       busSystem.dispose()
+      reflectionSky.dispose()
+      reflectionTarget?.dispose()
+      reflections.dispose()
       landscapeSystem.dispose()
       mayonSystem?.dispose()
       renderer.dispose()

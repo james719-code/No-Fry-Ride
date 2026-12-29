@@ -136,16 +136,6 @@ function buildMayonGeometry(
     const ny = norm.getY(i)
     const slope = Math.min(1, Math.max(0, 1 - ny))
 
-    const px = pos.getX(i)
-    const pz = pos.getZ(i)
-    const azAngle = Math.atan2(pz - peakZ, px - peakX)
-    // Natural radial lahar & erosion gullies radiating down the upper cone
-    const gullyWave =
-      0.5 +
-      0.5 *
-        Math.sin(azAngle * 18.0 + rawH * 0.004) *
-        Math.cos(azAngle * 7.0 - rawH * 0.002)
-
     const elevT = Math.min(1, Math.max(0, rawH / Math.max(1, maxH)))
     if (elevT < 0.26) {
       cTemp.lerpColors(cForestLow, cForestMid, elevT / 0.26)
@@ -160,7 +150,7 @@ function buildMayonGeometry(
     // Steep slopes & high radial ravines expose darker brown-grey ash & lava channels
     const highMask = Math.min(1, Math.max(0, (elevT - 0.34) * 2.2))
     const slopeMask = Math.min(1, Math.max(0, (slope - 0.05) * 3.8))
-    const gullyStrength = (slopeMask * 0.65 + gullyWave * 0.35) * highMask
+    const gullyStrength = slopeMask * 0.65 * highMask
     cTemp.lerp(cAshGully, Math.min(0.82, gullyStrength))
 
     colors[i * 3] = cTemp.r
@@ -257,14 +247,19 @@ export async function loadMayonSystem(
          float angle = atan(dPeak.y, dPeak.x);
          float radDist = length(dPeak);
          float elevNorm = clamp(vMayonWorldPos.y / max(uPeakWorld.y, 1.0), 0.0, 1.0);
-         // Crisp radial volcanic ash & lahar gullies fanning down from the summit crater
-         float gullyA = abs(sin(angle * 22.0 + mayonNoise(vec2(angle * 6.0, radDist * 0.0005)) * 2.4));
-         float gullyB = abs(sin(angle * 46.0 - radDist * 0.0007));
-         float ridgePattern = smoothstep(0.12, 0.85, gullyA * 0.65 + gullyB * 0.35);
-         float ashZone = smoothstep(0.42, 0.84, elevNorm);
-         vec3 gullyDark = vec3(0.11, 0.095, 0.088);
-         vec3 ashRidge = vec3(0.36, 0.30, 0.25);
-         diffuseColor.rgb = mix(diffuseColor.rgb, mix(gullyDark, ashRidge, ridgePattern), ashZone * 0.72);
+         // Ravines wander downhill and split; built from layered noise, stretched along the slope
+         vec2 around = vec2(cos(angle), sin(angle));
+         float wander = mayonNoise(dPeak * 0.0011) * 0.9;
+         float ravines = 0.0;
+         ravines += 0.52 * mayonNoise(around * 13.0 + vec2(wander, radDist * 0.00035));
+         ravines += 0.30 * mayonNoise(around * 31.0 + vec2(radDist * 0.0007, wander * 2.0));
+         ravines += 0.18 * mayonNoise(around * 66.0 + vec2(wander * 3.0, radDist * 0.0013));
+         float rock = mayonNoise(dPeak * 0.012) * 0.6 + mayonNoise(dPeak * 0.031) * 0.4;
+         // The bare zone starts at a ragged line: green climbs the ridges, ash runs down the ravines
+         float ashZone = smoothstep(0.42, 0.80, elevNorm + (0.5 - ravines) * 0.42);
+         vec3 ash = mix(vec3(0.105, 0.098, 0.10), vec3(0.27, 0.245, 0.225), smoothstep(0.28, 0.72, ravines * 0.75 + rock * 0.25));
+         vec3 scrub = mix(vec3(0.075, 0.115, 0.045), vec3(0.15, 0.19, 0.075), ravines);
+         diffuseColor.rgb = mix(mix(diffuseColor.rgb, scrub, 0.6), ash, ashZone * 0.92);
          // Subtle organic forest canopy dapple on lower slopes
          float canopyTex = mayonNoise(vMayonWorldPos.xz * 0.0045);
          diffuseColor.rgb *= mix(0.84, 1.14, canopyTex * (1.0 - ashZone * 0.7));`,
@@ -286,6 +281,7 @@ export async function loadMayonSystem(
   }
 
   const volcanoMesh = new Three.Mesh(geometry, mat)
+  volcanoMesh.renderOrder = 25
   volcanoMesh.receiveShadow = false
   volcanoMesh.castShadow = false
   group.add(volcanoMesh)

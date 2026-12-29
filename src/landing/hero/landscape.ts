@@ -1,5 +1,18 @@
 import type * as THREE from 'three'
 import type { SkyPalette } from '../sunModel'
+import {
+  addWind,
+  buildBananaPlant,
+  buildGrassClump,
+  buildLeafyTree,
+  buildPalmCrown,
+  createGroundTexture,
+  createLeafTextures,
+  createSawaliTexture,
+  createShoulderTexture,
+  createThatchTexture,
+  seeded,
+} from './foliage'
 
 export interface LandscapeOptions {
   isPhone: boolean
@@ -13,7 +26,10 @@ export interface LandscapeSystem {
     elapsedSec: number,
     palette: SkyPalette,
     sunDirThree: [number, number, number],
+    cameraPosition: THREE.Vector3,
   ) => void
+  /** Draws only this share of the grass and rice, for slower devices. */
+  setPlantShare: (share: number) => void
   dispose: () => void
 }
 
@@ -21,14 +37,6 @@ const REPEAT_LEN = 90
 const ROAD_CENTER_X = -2.05
 const ROAD_WIDTH = 8.3
 const ROAD_TEX_REPEAT_M = 15
-
-function seeded(seed: number): () => number {
-  let s = seed >>> 0
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0
-    return s / 4294967296
-  }
-}
 
 /** Procedural provincial asphalt road texture: textured tarmac, white edge lines, dashed yellow centre line. */
 function createRoadTexture(Three: typeof THREE): THREE.CanvasTexture | null {
@@ -60,7 +68,21 @@ function createRoadTexture(Three: typeof THREE): THREE.CanvasTexture | null {
   ctx.fillRect(288, 0, 48, 512)
   ctx.fillRect(370, 0, 48, 512)
 
-  // Crisp continuous white road-edge lines
+  // Tar patches and hairline cracks from years of repairs
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = `rgba(28, 30, 33, ${0.16 + rand() * 0.16})`
+    ctx.fillRect(40 + rand() * 380, rand() * 430, 24 + rand() * 60, 18 + rand() * 60)
+  }
+  ctx.strokeStyle = 'rgba(16, 17, 19, 0.5)'
+  for (let i = 0; i < 9; i++) {
+    let [x, y] = [40 + rand() * 430, 20 + rand() * 380]
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    for (let k = 0; k < 7; k++) ctx.lineTo((x += (rand() - 0.5) * 26), (y += rand() * 15))
+    ctx.stroke()
+  }
+
+  // Continuous white road-edge lines
   ctx.fillStyle = '#ECECE4'
   ctx.fillRect(18, 0, 12, 512)
   ctx.fillRect(482, 0, 12, 512)
@@ -69,6 +91,13 @@ function createRoadTexture(Three: typeof THREE): THREE.CanvasTexture | null {
   ctx.fillStyle = '#E8B828'
   ctx.fillRect(250, 24, 12, 148)
   ctx.fillRect(250, 280, 12, 148)
+
+  // Paint worn thin by tyres and weather
+  for (let i = 0; i < 700; i++) {
+    const x = [18, 482, 250][i % 3] + rand() * 12
+    ctx.fillStyle = `rgba(58, 60, 64, ${0.25 + rand() * 0.5})`
+    ctx.fillRect(x, rand() * 512, 1 + rand() * 2.5, 1 + rand() * 4)
+  }
 
   const tex = new Three.CanvasTexture(canvas)
   tex.wrapS = Three.RepeatWrapping
@@ -84,15 +113,15 @@ function buildPalmTrunkGeometry(
   height: number,
   leanX: number,
 ): THREE.BufferGeometry {
-  const segsY = 12
+  const segsY = 26
   const radial = 7
   const positions: number[] = []
   const colors: number[] = []
   const indices: number[] = []
 
-  const cBase = new Three.Color('#5A493A')
-  const cMid = new Three.Color('#7B6652')
-  const cTop = new Three.Color('#6C5D49')
+  const cBase = new Three.Color('#6A5E50')
+  const cMid = new Three.Color('#8C8172')
+  const cTop = new Three.Color('#7D7262')
   const cTmp = new Three.Color()
 
   for (let iy = 0; iy <= segsY; iy++) {
@@ -101,8 +130,8 @@ function buildPalmTrunkGeometry(
     // Graceful natural tropical arc
     const cx = leanX * Math.pow(t, 1.45)
     // Taper with slight ring swells
-    const ringWave = 1 + 0.055 * Math.sin(iy * Math.PI * 1.9)
-    const r = (0.24 * (1 - t * 0.56) + (t < 0.1 ? (0.1 - t) * 0.8 : 0)) * ringWave
+    const ringWave = 1 + 0.035 * (iy % 2 ? 1 : -1)
+    const r = (0.19 * (1 - t * 0.5) + (t < 0.1 ? (0.1 - t) * 0.8 : 0)) * ringWave
 
     if (t < 0.5) cTmp.lerpColors(cBase, cMid, t * 2)
     else cTmp.lerpColors(cMid, cTop, (t - 0.5) * 2)
@@ -134,178 +163,22 @@ function buildPalmTrunkGeometry(
   return geom
 }
 
-/**
- * Builds a lush 3D coconut palm crown (10 arched fronds with angled paired 3D leaflets
- * and a cluster of green coconuts — true 3D geometry, never flat cards).
- */
-function buildPalmCrownGeometry(
-  Three: typeof THREE,
-  crownX: number,
-  crownY: number,
-): THREE.BufferGeometry {
-  const positions: number[] = []
-  const colors: number[] = []
-
-  const cCenter = new Three.Color('#A6C94A')
-  const cMid = new Three.Color('#6FAE3C')
-  const cTip = new Three.Color('#4F9033')
-  const cNut = new Three.Color('#5A7B26')
-  const cTmp = new Three.Color()
-
-  const pushTri = (
-    ax: number,
-    ay: number,
-    az: number,
-    bx: number,
-    by: number,
-    bz: number,
-    cx: number,
-    cy: number,
-    cz: number,
-    col: THREE.Color,
-  ) => {
-    positions.push(ax, ay, az, bx, by, bz, cx, cy, cz)
-    colors.push(col.r, col.g, col.b, col.r, col.g, col.b, col.r, col.g, col.b)
-  }
-
-  const frondCount = 10
-  for (let f = 0; f < frondCount; f++) {
-    const az = (f / frondCount) * Math.PI * 2 + (f % 2) * 0.14
-    const cosA = Math.cos(az)
-    const sinA = Math.sin(az)
-    const sideX = -sinA
-    const sideZ = cosA
-
-    const isUpper = f % 2 === 0
-    const frondLen = isUpper ? 3.2 : 3.55
-    const lift = isUpper ? 1.15 : 0.62
-    const droop = isUpper ? 1.65 : 2.25
-
-    const segs = 9
-    for (let s = 0; s < segs; s++) {
-      const t0 = s / segs
-      const t1 = (s + 1) / segs
-
-      const r0 = t0 * frondLen
-      const r1 = t1 * frondLen
-      const y0 = crownY + lift * Math.sin(t0 * Math.PI * 0.72) - droop * t0 * t0
-      const y1 = crownY + lift * Math.sin(t1 * Math.PI * 0.72) - droop * t1 * t1
-
-      const px0 = crownX + cosA * r0
-      const pz0 = sinA * r0
-      const px1 = crownX + cosA * r1
-      const pz1 = sinA * r1
-
-      // Rachis width & angled drooping leaflets on both sides
-      const w0 = 0.06 + Math.sin(t0 * Math.PI) * 0.56
-      const w1 = 0.04 + Math.sin(t1 * Math.PI) * 0.56
-      const leafDrop0 = 0.08 + w0 * 0.45
-      const leafDrop1 = 0.08 + w1 * 0.45
-
-      cTmp.copy(t0 < 0.45 ? cCenter : cMid).lerp(t0 < 0.45 ? cMid : cTip, (t0 % 0.5) * 1.9)
-
-      for (const side of [-1, 1]) {
-        const lx0 = px0 + sideX * side * w0
-        const lz0 = pz0 + sideZ * side * w0
-        const ly0 = y0 - leafDrop0
-
-        const lx1 = px1 + sideX * side * w1
-        const lz1 = pz1 + sideZ * side * w1
-        const ly1 = y1 - leafDrop1
-
-        // Slight V-cut leaflet gap for feathery silhouette
-        const midX = (px0 + px1) * 0.5 + sideX * side * (w0 + w1) * 0.55
-        const midZ = (pz0 + pz1) * 0.5 + sideZ * side * (w0 + w1) * 0.55
-        const midY = (y0 + y1) * 0.5 - (leafDrop0 + leafDrop1) * 0.58
-
-        if (side > 0) {
-          pushTri(px0, y0, pz0, lx0, ly0, lz0, midX, midY, midZ, cTmp)
-          pushTri(px0, y0, pz0, midX, midY, midZ, px1, y1, pz1, cTmp)
-          pushTri(px1, y1, pz1, midX, midY, midZ, lx1, ly1, lz1, cTmp)
-        } else {
-          pushTri(px0, y0, pz0, midX, midY, midZ, lx0, ly0, lz0, cTmp)
-          pushTri(px0, y0, pz0, px1, y1, pz1, midX, midY, midZ, cTmp)
-          pushTri(px1, y1, pz1, lx1, ly1, lz1, midX, midY, midZ, cTmp)
-        }
-      }
-    }
-  }
-
-  // Cluster of 4 coconuts right beneath the crown
-  const nutGeom = new Three.IcosahedronGeometry(0.14, 0)
-  const nutNonIdx = nutGeom.toNonIndexed()
-  const nutPos = nutNonIdx.getAttribute('position')
-  for (let n = 0; n < 4; n++) {
-    const a = (n / 4) * Math.PI * 2 + 0.4
-    const nx = crownX + Math.cos(a) * 0.2
-    const ny = crownY - 0.16
-    const nz = Math.sin(a) * 0.2
-    for (let i = 0; i < nutPos.count; i += 3) {
-      pushTri(
-        nutPos.getX(i) + nx,
-        nutPos.getY(i) + ny,
-        nutPos.getZ(i) + nz,
-        nutPos.getX(i + 1) + nx,
-        nutPos.getY(i + 1) + ny,
-        nutPos.getZ(i + 1) + nz,
-        nutPos.getX(i + 2) + nx,
-        nutPos.getY(i + 2) + ny,
-        nutPos.getZ(i + 2) + nz,
-        cNut,
-      )
-    }
-  }
-  nutGeom.dispose()
-  nutNonIdx.dispose()
-
-  const geom = new Three.BufferGeometry()
-  geom.setAttribute('position', new Three.Float32BufferAttribute(positions, 3))
-  geom.setAttribute('color', new Three.Float32BufferAttribute(colors, 3))
-  geom.computeVertexNormals()
-  return geom
-}
-
-/** Builds a delicate 3D clump of 6 slender arching rice blades for lush instancing. */
-function buildRiceTuftGeometry(Three: typeof THREE): THREE.BufferGeometry {
-  const positions: number[] = []
-  const bladeCount = 6
-  for (let i = 0; i < bladeCount; i++) {
-    const a = (i / bladeCount) * Math.PI * 2 + 0.3
-    const ca = Math.cos(a)
-    const sa = Math.sin(a)
-    const sx = -sa * 0.026
-    const sz = ca * 0.026
-    const h = 0.28 + (i % 3) * 0.06
-    const bend = 0.14 + (i % 2) * 0.06
-
-    const x0 = ca * 0.025
-    const z0 = sa * 0.025
-    const xm = x0 + ca * bend * 0.5
-    const zm = z0 + sa * bend * 0.5
-    const ym = h * 0.62
-    const xt = x0 + ca * bend
-    const zt = z0 + sa * bend
-    const yt = h
-
-    positions.push(
-      x0 - sx, 0, z0 - sz,
-      x0 + sx, 0, z0 + sz,
-      xm + sx * 0.55, ym, zm + sz * 0.55,
-
-      x0 - sx, 0, z0 - sz,
-      xm + sx * 0.55, ym, zm + sz * 0.55,
-      xm - sx * 0.55, ym, zm - sz * 0.55,
-
-      xm - sx * 0.55, ym, zm - sz * 0.55,
-      xm + sx * 0.55, ym, zm + sz * 0.55,
-      xt, yt, zt,
-    )
-  }
-
-  const geom = new Three.BufferGeometry()
-  geom.setAttribute('position', new Three.Float32BufferAttribute(positions, 3))
-  geom.computeVertexNormals()
-  return geom
+/** Steep hipped roof with a short ridge and wide eaves, its underside closed. */
+function buildThatchRoof(Three: typeof THREE): THREE.BufferGeometry {
+  const [w, d, h, ridge] = [2.25, 2.5, 2.15, 0.85]
+  const [a, b, c, e] = [[-w, 0, -d], [w, 0, -d], [w, 0, d], [-w, 0, d]]
+  const [r0, r1] = [[0, h, -ridge], [0, h, ridge]]
+  const faces: Array<[number[][], number[]]> = [
+    [[b, r1, c], [0, 0, 0.68, 1, 1, 0]], [[b, r0, r1], [0, 0, 0.32, 1, 0.68, 1]],
+    [[e, r0, a], [0, 0, 0.68, 1, 1, 0]], [[e, r1, r0], [0, 0, 0.32, 1, 0.68, 1]],
+    [[c, r1, e], [0, 0, 0.5, 1, 1, 0]], [[a, r0, b], [0, 0, 0.5, 1, 1, 0]],
+    [[a, b, c], [0, 0, 1, 0, 1, 1]], [[a, c, e], [0, 0, 1, 1, 0, 1]],
+  ]
+  const geometry = new Three.BufferGeometry()
+  geometry.setAttribute('position', new Three.Float32BufferAttribute(faces.flatMap(([p]) => p.flat()), 3))
+  geometry.setAttribute('uv', new Three.Float32BufferAttribute(faces.flatMap(([, uv]) => uv), 2))
+  geometry.computeVertexNormals()
+  return geometry
 }
 
 /** Adds instanced Bicol bahay kubo (nipa huts on stilts with sawali walls & thatched roofs). */
@@ -331,9 +204,7 @@ function addInstancedNipaHuts(
   const wallsGeom = track(new Three.BoxGeometry(3.0, 2.05, 3.3))
   const winVoidGeom = track(new Three.BoxGeometry(0.08, 0.82, 1.15))
   const awningGeom = track(new Three.BoxGeometry(0.95, 0.07, 1.25))
-  const roofGeom = track(new Three.ConeGeometry(3.25, 2.25, 4))
-  roofGeom.rotateY(Math.PI / 4)
-  roofGeom.scale(1.06, 1, 1.18)
+  const roofGeom = track(buildThatchRoof(Three))
 
   const stiltInst = new Three.InstancedMesh(stiltGeom, bambooMat, n * 4)
   const floorInst = new Three.InstancedMesh(floorGeom, bambooMat, n)
@@ -397,7 +268,7 @@ function addInstancedNipaHuts(
     combined.multiplyMatrices(hutObj.matrix, partObj.matrix)
     awningInst.setMatrixAt(i, combined)
 
-    partObj.position.set(0, 4.25, 0)
+    partObj.position.set(0, 3.1, 0)
     partObj.rotation.set(0, 0, 0)
     partObj.updateMatrix()
     combined.multiplyMatrices(hutObj.matrix, partObj.matrix)
@@ -467,10 +338,19 @@ const WATER_FRAG = /* glsl */ `
   }
 `
 
-export function createBicolLandscape(
+/** Lets the page respond between two pieces of building work. */
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+/** Plants are grouped into patches [length, width], so patches out of view cost nothing. */
+const SMALL_PLANTS: [number, number] = [22.5, 42]
+const TREES: [number, number] = [45, 1000]
+/** Beyond this distance plants use their simpler shape. */
+const DISTANT_M = 44
+
+export async function createBicolLandscape(
   Three: typeof THREE,
   options: LandscapeOptions,
-): LandscapeSystem {
+): Promise<LandscapeSystem> {
   const disposables: Array<{ dispose: () => void }> = []
   const track = <T extends { dispose: () => void }>(item: T): T => {
     disposables.push(item)
@@ -486,12 +366,13 @@ export function createBicolLandscape(
   baseGroundGeom.rotateX(-Math.PI / 2)
   const baseGroundMat = track(
     new Three.MeshStandardMaterial({
-      color: '#5B9138',
-      roughness: 0.96,
+      color: '#5C7038',
+      roughness: 1,
       metalness: 0.0,
     }),
   )
   const baseGround = new Three.Mesh(baseGroundGeom, baseGroundMat)
+  baseGround.renderOrder = 16
   baseGround.position.set(-8000, -0.14, 2000)
   baseGround.receiveShadow = true
   root.add(baseGround)
@@ -517,22 +398,38 @@ export function createBicolLandscape(
   roadMesh.receiveShadow = true
   root.add(roadMesh)
 
-  // Dirt/gravel road shoulders flanking the asphalt
-  const shoulderMat = track(
-    new Three.MeshStandardMaterial({
-      color: '#8D7C62',
-      roughness: 0.96,
-      metalness: 0.0,
-    }),
-  )
-  const shoulderGeom = track(new Three.PlaneGeometry(2.1, 360))
-  shoulderGeom.rotateX(-Math.PI / 2)
-  for (const sx of [ROAD_CENTER_X - ROAD_WIDTH / 2 - 1.0, ROAD_CENTER_X + ROAD_WIDTH / 2 + 1.0]) {
-    const sh = new Three.Mesh(shoulderGeom, shoulderMat)
-    sh.position.set(sx, -0.015, 0)
-    sh.receiveShadow = true
-    root.add(sh)
+  // Verges and gravel shoulders; their textures slide with the road
+  const sliding: Array<{ texture: THREE.Texture; length: number }> = []
+  const slide = (texture: THREE.Texture | undefined, acrossRepeats: number, length: number) => {
+    if (!texture) return undefined
+    track(texture)
+    texture.repeat.set(acrossRepeats, 360 / length)
+    sliding.push({ texture, length })
+    return texture
   }
+  const strip = (x: number, y: number, w: number, material: THREE.Material) => {
+    const geometry = track(new Three.PlaneGeometry(w, 360))
+    geometry.rotateX(-Math.PI / 2)
+    const mesh = new Three.Mesh(geometry, material)
+    mesh.renderOrder = 13
+    mesh.position.set(x, y, 0)
+    mesh.receiveShadow = true
+    root.add(mesh)
+    return mesh
+  }
+  const vergeMarks = ['#2F3F1C', '#5F7A34', '#7C7A48', '#46602A', '#8A7C54']
+  const nearVergeMat = track(
+    new Three.MeshLambertMaterial({ map: slide(createGroundTexture(Three, 12, '#4A5C2A', vergeMarks, 5200), 10, 6) }),
+  )
+  strip(32, -0.03, 60, nearVergeMat)
+  const farVergeMat = track(
+    new Three.MeshLambertMaterial({ map: slide(createGroundTexture(Three, 13, '#4A5C2A', vergeMarks, 5200), 0.6, 6) }),
+  )
+  strip(-7.6, -0.03, 3.4, farVergeMat)
+  const shoulderMat = track(
+    new Three.MeshLambertMaterial({ map: slide(createShoulderTexture(Three), 1, 15), transparent: true, depthWrite: false }),
+  )
+  for (const side of [-1, 1]) strip(ROAD_CENTER_X + side * (ROAD_WIDTH / 2 + 0.75), -0.012, 2.3, shoulderMat).renderOrder = -1
 
   // 3. Reflective flooded rice-paddy water plane behind the highway
   const waterUniforms = {
@@ -556,19 +453,19 @@ export function createBicolLandscape(
   const waterGeom = track(new Three.PlaneGeometry(132, 360))
   waterGeom.rotateX(-Math.PI / 2)
   const waterMesh = new Three.Mesh(waterGeom, waterMat)
+  waterMesh.renderOrder = 15
   waterMesh.position.set(-74, -0.05, 0)
   root.add(waterMesh)
 
   // 4. Scrolling periodic Bicol countryside (period = REPEAT_LEN = 90 m across 4 tiles: -180..+180)
   const tileOffsets = [-REPEAT_LEN * 2, -REPEAT_LEN, 0, REPEAT_LEN]
   const dummy = new Three.Object3D()
-  const tmpColor = new Three.Color()
 
   // 4a. Low raised mud banks (pilapil) dividing the flooded rice paddies
   const bankBaseGeom = track(new Three.BoxGeometry(1, 0.28, 1))
   const bankMat = track(
     new Three.MeshStandardMaterial({
-      color: '#5F6E35',
+      color: '#5B6636',
       roughness: 0.94,
       metalness: 0.0,
     }),
@@ -599,109 +496,235 @@ export function createBicolLandscape(
   bankInst.instanceMatrix.needsUpdate = true
   scrollGroup.add(bankInst)
 
-  // 4b. Instanced rice tufts arranged inside paddy plots (fewer on phone)
-  const riceGeom = track(buildRiceTuftGeometry(Three))
-  const riceMat = track(
-    new Three.MeshStandardMaterial({
-      color: '#FFFFFF',
-      roughness: 0.72,
-      metalness: 0.0,
-      side: Three.DoubleSide,
-    }),
+  // 4b. Rice plots at different stages, as neighbouring farms really plant them
+  const wind = { value: 0 }
+  const plantMaterial = (strength: number) => {
+    const material = track(new Three.MeshLambertMaterial({ vertexColors: true, side: Three.DoubleSide }))
+    addWind(material, wind, strength)
+    return material
+  }
+  interface Spot { x: number; y?: number; z: number; s: number; sy?: number; rot?: number; color?: THREE.Color }
+  interface Cell { near: THREE.InstancedMesh; far: THREE.InstancedMesh | null; x: number; z: number; count: number; canThin: boolean }
+  const cells: Cell[] = []
+  const plain = new Three.Color('#FFFFFF')
+  /** Repeats one 90 m stretch of plants along the road, split into patches that are skipped when out of view. */
+  const plant = (
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    spots: Spot[],
+    offsets: number[],
+    { patch = SMALL_PLANTS, distant, canThin = false, castShadow = false, parent = scrollGroup }: {
+      patch?: [number, number]
+      distant?: THREE.BufferGeometry
+      canThin?: boolean
+      castShadow?: boolean
+      parent?: THREE.Group
+    } = {},
+  ) => {
+    const groups = new Map<string, { spots: Spot[]; row: number; column: number }>()
+    for (const p of spots) {
+      const [row, column] = [Math.floor(p.z / patch[0]), Math.floor(-p.x / patch[1])]
+      const key = `${row}|${column}`
+      const group = groups.get(key) ?? { spots: [], row, column }
+      group.spots.push(p)
+      groups.set(key, group)
+    }
+    for (const group of groups.values()) {
+      // Front to back, so near leaves hide far ones before those are coloured in
+      if (!canThin) group.spots.sort((a, b) => b.x - a.x)
+      const middleX = group.spots.reduce((sum, p) => sum + p.x, 0) / group.spots.length
+      for (const tz of offsets) {
+        const near = new Three.InstancedMesh(geometry, material, group.spots.length)
+        group.spots.forEach((p, i) => {
+          dummy.position.set(p.x, p.y ?? -0.04, tz + p.z)
+          dummy.rotation.set(0, p.rot ?? p.x * 37.7 + p.z * 11.3, 0)
+          dummy.scale.set(p.s, p.sy ?? p.s, p.s)
+          dummy.updateMatrix()
+          near.setMatrixAt(i, dummy.matrix)
+          near.setColorAt(i, p.color ?? plain)
+        })
+        near.computeBoundingSphere()
+        let far: THREE.InstancedMesh | null = null
+        if (distant) {
+          // Same places and colours, simpler shape
+          far = new Three.InstancedMesh(distant, material, 0)
+          far.instanceMatrix = near.instanceMatrix
+          far.instanceColor = near.instanceColor
+          far.count = near.count
+          far.boundingSphere = near.boundingSphere
+          far.visible = false
+        }
+        for (const mesh of far ? [near, far] : [near]) {
+          mesh.receiveShadow = true
+          mesh.castShadow = castShadow
+          // Nearest first, so what they hide is never coloured in
+          mesh.renderOrder = 1 + Math.max(0, Math.min(10, Math.floor(-middleX / 25)))
+          parent.add(mesh)
+          disposables.push(mesh)
+        }
+        cells.push({
+          near, far, canThin, count: near.count,
+          x: middleX,
+          z: tz + (group.row + 0.5) * patch[0],
+        })
+      }
+    }
+  }
+  const mixColor = (a: string, b: string, t: number) => new Three.Color(a).lerp(new Three.Color(b), t)
+
+  type Stage = 'young' | 'lush' | 'ripe'
+  const looks: Record<Stage, { a: string; b: string; height: number; size: number; floor?: [string, string[]] }> = {
+    young: { a: '#A9BF6A', b: '#C4CF84', height: 0.8, size: 0.7 },
+    lush: { a: '#8FAE58', b: '#B5C871', height: 1.35, size: 1.1, floor: ['#5E7E34', ['#7B9A45', '#48662A', '#8BA850']] },
+    ripe: { a: '#CDBE6C', b: '#DCCB80', height: 1.4, size: 1.1, floor: ['#8F8A45', ['#B0A255', '#75783A', '#BDAE62']] },
+  }
+  // [x from, x to, z from, z to, stage]; z runs over one 90 m stretch and may pass its end
+  const plots: Array<[number, number, number, number, Stage]> = [
+    [-27.4, -9.4, 10.5, 37.5, 'lush'], [-27.4, -9.4, 38.5, 65.5, 'young'], [-27.4, -9.4, 66.5, 99.5, 'lush'],
+    [-51.4, -28.6, 10.5, 37.5, 'young'], [-51.4, -28.6, 38.5, 65.5, 'ripe'], [-51.4, -28.6, 66.5, 99.5, 'lush'],
+    [-83.4, -52.6, 10.5, 37.5, 'lush'], [-83.4, -52.6, 38.5, 65.5, 'lush'], [-83.4, -52.6, 66.5, 99.5, 'ripe'],
+    [-124.4, -84.6, 24.5, 53.5, 'ripe'], [-124.4, -84.6, 54.5, 79.5, 'lush'], [-124.4, -84.6, 80.5, 113.5, 'young'],
+  ]
+  const floors = new Map<Stage, THREE.Material>()
+  for (const stage of ['lush', 'ripe'] as const) {
+    const [base, marks] = looks[stage].floor!
+    const map = createGroundTexture(Three, stage.length * 7, base, marks, 6500)
+    if (map) {
+      track(map)
+      map.repeat.set(5, 6)
+    }
+    floors.set(stage, track(new Three.MeshLambertMaterial({ map })))
+  }
+  const riceGeom = track(
+    buildGrassClump(Three, { blades: options.isPhone ? 6 : 9, height: 0.4, width: 0.016, spread: 0.2, seed: 7, root: '#5E6E42', tip: '#F2F5D8' }),
   )
+  const riceFarGeom = track(
+    buildGrassClump(Three, { blades: options.isPhone ? 6 : 9, height: 0.4, width: 0.016, spread: 0.2, seed: 7, root: '#5E6E42', tip: '#F2F5D8', distant: true }),
+  )
+  const riceMat = plantMaterial(0.09)
   const riceRand = seeded(7711)
-  const riceBasePlots: Array<{ x: number; z: number; s: number; ry: number; shade: number }> = []
-  const riceStepX = options.isPhone ? 2.1 : 1.35
-  const riceStepZ = options.isPhone ? 2.1 : 1.35
-  for (let x = -10.5; x >= -76; x -= riceStepX) {
-    if (Math.abs(x + 28) < 1.1 || Math.abs(x + 52) < 1.1) continue
-    for (let z = 1.5; z < REPEAT_LEN - 1.5; z += riceStepZ) {
-      if (Math.abs(z - 10) < 1.1 || Math.abs(z - 38) < 1.1 || Math.abs(z - 66) < 1.1) continue
-      // Leave calm reflective water basins in a couple of plots so sky reflections gleam!
-      if (x < -29 && x > -51 && z > 39 && z < 65 && riceRand() < 0.72) continue
-      if (x < -11 && x > -27 && z > 11 && z < 36 && riceRand() < 0.35) continue
-      const jitterX = (riceRand() - 0.5) * 0.45
-      const jitterZ = (riceRand() - 0.5) * 0.45
-      riceBasePlots.push({
-        x: x + jitterX,
-        z: z + jitterZ,
-        s: 0.85 + riceRand() * 0.45,
-        ry: riceRand() * Math.PI * 2,
-        shade: riceRand(),
-      })
+  const riceSpots: Spot[] = []
+  for (const [x0, x1, z0, z1, stage] of plots) {
+    const look = looks[stage]
+    const floor = floors.get(stage)
+    if (floor) {
+      const geometry = track(new Three.PlaneGeometry(x1 - x0, z1 - z0))
+      geometry.rotateX(-Math.PI / 2)
+      for (const tz of tileOffsets) {
+        const mesh = new Three.Mesh(geometry, floor)
+        mesh.renderOrder = 14
+        mesh.position.set((x0 + x1) / 2, 0.16, tz + (z0 + z1) / 2)
+        scrollGroup.add(mesh)
+      }
+    }
+    // Rows get wider with distance, where single plants can no longer be told apart
+    const far = Math.max(0, -x1 - 9) / 30
+    const step = (options.isPhone ? 1.1 : 0.62) * (1 + far * 0.75) * (stage === 'young' ? 0.85 : 1)
+    const wide = 1 + far * 0.7
+    for (let x = x0 + 0.2; x < x1; x += step) {
+      for (let z = z0 + 0.2; z < z1; z += step) {
+        const patch = 0.5 + 0.5 * Math.sin(x * 0.31 + z * 0.17) * Math.cos(z * 0.23 - x * 0.12)
+        riceSpots.push({
+          x: x + (riceRand() - 0.5) * step * (stage === 'young' ? 0.25 : 0.9),
+          z: z + (riceRand() - 0.5) * step * (stage === 'young' ? 0.25 : 0.9),
+          s: look.size * wide * (0.85 + riceRand() * 0.4),
+          sy: look.height * (0.85 + riceRand() * 0.3 + patch * 0.1),
+          color: mixColor(look.a, look.b, patch * 0.6 + riceRand() * 0.4),
+        })
+      }
     }
   }
-
-  const riceCount = riceBasePlots.length * tileOffsets.length
-  const riceInst = new Three.InstancedMesh(riceGeom, riceMat, riceCount)
-  const cRiceA = new Three.Color('#5AA630')
-  const cRiceB = new Three.Color('#77BF3E')
-  const cRiceC = new Three.Color('#478A29')
-  let rIdx = 0
-  for (const tz of tileOffsets) {
-    for (const p of riceBasePlots) {
-      dummy.position.set(p.x, -0.05, tz + p.z)
-      dummy.rotation.set(0, p.ry, 0)
-      dummy.scale.set(p.s, p.s * 1.1, p.s)
-      dummy.updateMatrix()
-      riceInst.setMatrixAt(rIdx, dummy.matrix)
-      if (p.shade < 0.5) tmpColor.lerpColors(cRiceA, cRiceB, p.shade * 2)
-      else tmpColor.lerpColors(cRiceA, cRiceC, (p.shade - 0.5) * 2)
-      riceInst.setColorAt(rIdx, tmpColor)
-      rIdx++
-    }
+  // Mixed order, so drawing only some of them thins the fields evenly
+  for (let i = riceSpots.length - 1; i > 0; i--) {
+    const j = Math.floor(riceRand() * (i + 1))
+    ;[riceSpots[i], riceSpots[j]] = [riceSpots[j], riceSpots[i]]
   }
-  riceInst.instanceMatrix.needsUpdate = true
-  if (riceInst.instanceColor) riceInst.instanceColor.needsUpdate = true
-  scrollGroup.add(riceInst)
+  await breathe()
+  plant(riceGeom, riceMat, riceSpots, tileOffsets, { distant: riceFarGeom, canThin: true })
+  await breathe()
 
-  // 4c. Roadside grass tufts along both shoulders & near mud banks
+  // 4c. Thick roadside grass, denser and taller away from the gravel
+  const grassMat = plantMaterial(0.12)
   const grassRand = seeded(9091)
-  const grassBase: Array<{ x: number; z: number; s: number; ry: number; shade: number }> = []
-  const grassCountPerTile = options.isPhone ? 80 : 180
-  for (let i = 0; i < grassCountPerTile; i++) {
-    const farSide = grassRand() < 0.72
-    const x = farSide
-      ? -7.1 - grassRand() * 2.5
-      : 3.3 + grassRand() * 2.8
+  const grassGeom = track(
+    buildGrassClump(Three, { blades: options.isPhone ? 6 : 8, height: 0.42, width: 0.013, spread: 0.24, seed: 3, root: '#3F4B2B', tip: '#EDEFC8' }),
+  )
+  const grassFarGeom = track(
+    buildGrassClump(Three, { blades: options.isPhone ? 6 : 8, height: 0.42, width: 0.013, spread: 0.24, seed: 3, root: '#3F4B2B', tip: '#EDEFC8', distant: true }),
+  )
+  const grassSpots: Spot[] = []
+  const grassCount = options.isPhone ? 2600 : 10500
+  for (let i = 0; i < grassCount; i++) {
+    const near = grassRand() < 0.78
+    const depth = near ? grassRand() ** 1.25 : grassRand()
+    const x = near ? 3.15 + depth * 11 : -6.75 - depth * 2.3
     const z = grassRand() * REPEAT_LEN
-    grassBase.push({
-      x,
-      z,
-      s: 0.65 + grassRand() * 0.6,
-      ry: grassRand() * Math.PI * 2,
-      shade: grassRand(),
+    const patch = 0.5 + 0.5 * Math.sin(x * 0.9 + z * 0.41) * Math.cos(z * 0.28 - x * 0.5)
+    if (grassRand() > 0.6 + patch * 0.6) continue
+    const edge = near ? Math.min(1, (x - 3.0) / 1.6) : Math.min(1, (-6.5 - x) / 0.8)
+    const s = (0.55 + grassRand() * 0.65) * (0.45 + edge * 0.55)
+    grassSpots.push({
+      x, z, s: s * 1.2, sy: s * (0.75 + patch * 0.65),
+      color: grassRand() < 0.1 ? mixColor('#C9B878', '#A99A5E', grassRand()) : mixColor('#7E9A4A', '#A9B765', patch * 0.5 + grassRand() * 0.5),
     })
   }
-  const grassInst = new Three.InstancedMesh(
-    riceGeom,
-    riceMat,
-    grassBase.length * tileOffsets.length,
-  )
-  const cGrassA = new Three.Color('#4D822A')
-  const cGrassB = new Three.Color('#6A9432')
-  let gIdx = 0
-  for (const tz of tileOffsets) {
-    for (const g of grassBase) {
-      dummy.position.set(g.x, -0.02, tz + g.z)
-      dummy.rotation.set(0, g.ry, 0)
-      dummy.scale.set(g.s * 1.15, g.s * 0.85, g.s * 1.15)
-      dummy.updateMatrix()
-      grassInst.setMatrixAt(gIdx, dummy.matrix)
-      tmpColor.lerpColors(cGrassA, cGrassB, g.shade)
-      grassInst.setColorAt(gIdx, tmpColor)
-      gIdx++
-    }
+  const nearOffsets = tileOffsets.slice(0, 3)
+  plant(grassGeom, grassMat, grassSpots, nearOffsets, { distant: grassFarGeom, canThin: true })
+  await breathe()
+  // Tangled growth along the mud banks
+  const bankSpots: Spot[] = []
+  for (let i = 0; i < (options.isPhone ? 350 : 1100); i++) {
+    const lengthwise = grassRand() < 0.6
+    const x = lengthwise ? [-28, -52, -84][i % 3] + (grassRand() - 0.5) * 1.1 : -9 - grassRand() * 74
+    const z = lengthwise ? grassRand() * REPEAT_LEN : [10, 38, 66][i % 3] + (grassRand() - 0.5) * 0.9
+    const s = (0.8 + grassRand() * 0.8) * (1 - x / 90)
+    bankSpots.push({ x, y: 0.12, z, s, color: mixColor('#6F8840', '#98A35A', grassRand()) })
   }
-  grassInst.instanceMatrix.needsUpdate = true
-  if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true
-  scrollGroup.add(grassInst)
+  plant(grassGeom, grassMat, bankSpots, tileOffsets, { distant: grassFarGeom, canThin: true })
+  await breathe()
 
-  // 4d. Varied 3D coconut palms (curved ringed trunks + 10-frond drooping crowns)
+  // Leafy trees, shrubs and banana plants
+  const leaf = createLeafTextures(Three)
+  if (leaf.map) track(leaf.map)
+  if (leaf.alphaMap) track(leaf.alphaMap)
+  const leafMat = track(
+    new Three.MeshLambertMaterial({ vertexColors: true, map: leaf.map, alphaMap: leaf.alphaMap, alphaTest: 0.4, side: Three.DoubleSide }),
+  )
+  addWind(leafMat, wind, 0.006)
+  const treeGeoms = [11, 29, 47].map((seed) =>
+    track(buildLeafyTree(Three, seed, options.isPhone ? 7 : 11, options.isPhone ? 12 : 18)),
+  )
+  await breathe()
+  const treeRand = seeded(5512)
+  const midTrees: Array<Spot[]> = [[], [], []]
+  for (const [x, z, h] of [
+    [-30, 31, 5.5], [-29.5, 42.5, 4.4], [-52.5, 22, 7], [-54, 73, 8], [-52, 84, 6], [-84, 12, 9], [-85, 40, 8], [-84.5, 62, 10], [-28.5, 88, 4.6],
+  ]) midTrees[Math.floor(treeRand() * 3)].push({ x, z, s: h, color: mixColor('#C8D29A', '#EEF0C0', treeRand()) })
+  // Low shrubs along both edges of the road
+  for (let i = 0; i < (options.isPhone ? 10 : 26); i++) {
+    const near = i % 3 === 0
+    midTrees[i % 3].push({
+      x: near ? 8.5 + treeRand() * 5 : -8.2 - treeRand() * 1.1,
+      y: -0.35, z: treeRand() * REPEAT_LEN, s: near ? 0.9 + treeRand() * 0.6 : 1.1 + treeRand() * 1,
+      color: mixColor('#B4C486', '#DDE2AC', treeRand()),
+    })
+  }
+  midTrees.forEach((spots, i) => plant(treeGeoms[i], leafMat, spots, tileOffsets, { patch: TREES }))
+  const bananaGeom = track(buildBananaPlant(Three, 5))
+  const bananaMat = plantMaterial(0.012)
+  plant(
+    bananaGeom, bananaMat,
+    [[-25.6, 33.2, 1], [-26.2, 35, 0.8], [-31.6, 40.5, 1.15], [-8.9, 57, 0.75], [-9.3, 58.4, 0.95], [-51, 75, 1.2], [-52.6, 81.5, 1.1], [-9.1, 19, 0.7]]
+      .map(([x, z, s]) => ({ x, z, s, color: mixColor('#D8E0B4', '#FFFFFF', treeRand()) })),
+    tileOffsets,
+    { patch: TREES },
+  )
+
+  // 4d. Varied 3D coconut palms (curved ringed trunks + feathery crowns)
   const palmH = 11.2
   const palmLean = 1.05
   const trunkGeom = track(buildPalmTrunkGeometry(Three, palmH, palmLean))
-  const crownGeom = track(buildPalmCrownGeometry(Three, palmLean, palmH))
+  const crownGeom = track(buildPalmCrown(Three, palmLean, palmH, 17))
   const trunkMat = track(
     new Three.MeshStandardMaterial({
       vertexColors: true,
@@ -709,14 +732,9 @@ export function createBicolLandscape(
       metalness: 0.0,
     }),
   )
-  const crownMat = track(
-    new Three.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.68,
-      metalness: 0.0,
-      side: Three.DoubleSide,
-    }),
-  )
+  const crownFarGeom = track(buildPalmCrown(Three, palmLean, palmH, 17, true))
+  const crownMat = plantMaterial(0.004)
+  await breathe()
 
   // Curated palm clusters per 90 m tile: lush tropical framing while keeping clear sightlines to Mayon
   const allPalmTemplate: Array<[number, number, number, number]> = [
@@ -740,30 +758,12 @@ export function createBicolLandscape(
     ? allPalmTemplate.filter((_, idx) => idx % 2 === 0)
     : allPalmTemplate
 
-  const totalPalms = palmTemplate.length * tileOffsets.length
-  const trunkInst = new Three.InstancedMesh(trunkGeom, trunkMat, totalPalms)
-  const crownInst = new Three.InstancedMesh(crownGeom, crownMat, totalPalms)
-  trunkInst.castShadow = true
-  trunkInst.receiveShadow = true
-  crownInst.castShadow = true
-  crownInst.receiveShadow = true
-
-  let pIdx = 0
-  for (const tz of tileOffsets) {
-    for (const [px, pz, ps, rotY] of palmTemplate) {
-      dummy.position.set(px, -0.05, tz + pz)
-      dummy.rotation.set(0, rotY, 0)
-      dummy.scale.set(ps, ps, ps)
-      dummy.updateMatrix()
-      trunkInst.setMatrixAt(pIdx, dummy.matrix)
-      crownInst.setMatrixAt(pIdx, dummy.matrix)
-      pIdx++
-    }
-  }
-  trunkInst.instanceMatrix.needsUpdate = true
-  crownInst.instanceMatrix.needsUpdate = true
-  scrollGroup.add(trunkInst)
-  scrollGroup.add(crownInst)
+  const palmSpots = palmTemplate.map(([x, z, size, rot]): Spot => ({
+    x, y: -0.05, z, s: size, sy: size * (0.88 + ((x * 7.3 + z) % 1) * 0.2), rot,
+  }))
+  plant(trunkGeom, trunkMat, palmSpots, tileOffsets, { patch: TREES, castShadow: true })
+  plant(crownGeom, crownMat, palmSpots, tileOffsets, { patch: SMALL_PLANTS, castShadow: true, distant: crownFarGeom })
+  await breathe()
 
   // 4e. Roadside electric poles with crossarms & sagging catenary wires (realistic provincial height below Mayon)
   const poleSpacing = 30 // divides REPEAT_LEN=90 evenly (3 spans per tile)
@@ -837,10 +837,10 @@ export function createBicolLandscape(
     new Three.MeshStandardMaterial({ color: '#8C6B43', roughness: 0.88 }),
   )
   const sawaliMat = track(
-    new Three.MeshStandardMaterial({ color: '#C9A874', roughness: 0.9 }),
+    new Three.MeshStandardMaterial({ color: '#E9DCC4', roughness: 0.95, map: createSawaliTexture(Three) }),
   )
   const thatchMat = track(
-    new Three.MeshStandardMaterial({ color: '#7D603B', roughness: 0.95 }),
+    new Three.MeshStandardMaterial({ color: '#E4DACB', roughness: 1, map: createThatchTexture(Three) }),
   )
   const hutDarkMat = track(
     new Three.MeshStandardMaterial({ color: '#241D17', roughness: 0.95 }),
@@ -864,80 +864,82 @@ export function createBicolLandscape(
     disposables,
   )
 
-  // 5. Layered organic tropical tree line (indexed smooth-shaded foliage crowns — zero faceted triangles!)
-  const canopyGeom = track(new Three.SphereGeometry(1, 12, 8))
-  const cPos = canopyGeom.getAttribute('position')
-  const cVertColors = new Float32Array(cPos.count * 3)
-  const cTopShade = new Three.Color('#BBD69A')
-  const cBotShade = new Three.Color('#476640')
-  const cMix = new Three.Color()
-  for (let i = 0; i < cPos.count; i++) {
-    const vx = cPos.getX(i)
-    const vy = cPos.getY(i)
-    const vz = cPos.getZ(i)
-    // Seamless 3D positional noise (identical on UV seam vertices so normals stay silky smooth!)
-    const bump =
-      1.0 +
-      0.16 * Math.sin(vx * 4.4 + vy * 3.1) * Math.cos(vz * 4.2 - vy * 2.5) +
-      0.08 * Math.cos(vx * 7.8 - vz * 7.1)
-    cPos.setXYZ(i, vx * bump, vy * (vy > 0 ? bump : 0.68), vz * bump)
-    const hT = Math.min(1, Math.max(0, (vy + 0.65) / 1.55))
-    cMix.lerpColors(cBotShade, cTopShade, hT)
-    cVertColors[i * 3] = cMix.r
-    cVertColors[i * 3 + 1] = cMix.g
-    cVertColors[i * 3 + 2] = cMix.b
+  // 5. Forest edge behind the fields
+  // The back rows only show their tops, so they get fewer, larger sprays of leaves
+  const backGeoms = [11, 29, 47].map((seed) => track(buildLeafyTree(Three, seed, options.isPhone ? 7 : 11, options.isPhone ? 7 : 9, 1.3)))
+  const forest: Array<Spot[]> = [[], [], [], [], [], []]
+  const forestCount = options.isPhone ? 150 : 300
+  for (let i = 0; i < forestCount; i++) {
+    const row = i % 4
+    forest[Math.floor(treeRand() * 3) + (row < 2 ? 0 : 3)].push({
+      x: -131 - row * 11 - treeRand() * 11,
+      y: -1.2 - treeRand() * 1.5,
+      z: -300 + (i / forestCount) * 640 + (treeRand() - 0.5) * 9,
+      s: 8.5 + treeRand() * 5 + row * 1.6,
+      color: mixColor('#A9B98A', '#E2E6B8', treeRand()).multiplyScalar(1 - row * 0.05),
+    })
   }
-  canopyGeom.setAttribute('color', new Three.BufferAttribute(cVertColors, 3))
-  canopyGeom.computeVertexNormals()
-
-  const canopyMat = track(
-    new Three.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.94,
-      metalness: 0.0,
-    }),
+  forest.forEach((spots, i) =>
+    plant(i < 3 ? treeGeoms[i] : backGeoms[i - 3], leafMat, spots, [0], { patch: [110, 1000], parent: root }),
   )
-  const tlRand = seeded(5512)
-  const canopyCount = options.isPhone ? 140 : 280
-  const canopyInst = new Three.InstancedMesh(canopyGeom, canopyMat, canopyCount)
-  const cCanopyA = new Three.Color('#4C8A3C')
-  const cCanopyB = new Three.Color('#6BA548')
-  const cCanopyC = new Three.Color('#3C7A38')
-  for (let i = 0; i < canopyCount; i++) {
-    const u = i / (canopyCount - 1)
-    const z = -290 + u * 620 + (tlRand() - 0.5) * 12
-    const rowDepth = i % 4
-    const x = -132 - rowDepth * 12 - tlRand() * 14
-    const sx = 3.2 + tlRand() * 4.4
-    const sy = 2.6 + tlRand() * 3.8 + (rowDepth >= 2 ? 1.5 : 0)
-    const sz = 3.4 + tlRand() * 4.8
-    dummy.position.set(x, sy * 0.52 - 0.5, z)
-    dummy.rotation.set(0, tlRand() * Math.PI * 2, 0)
-    dummy.scale.set(sx, sy, sz)
-    dummy.updateMatrix()
-    canopyInst.setMatrixAt(i, dummy.matrix)
 
-    const pick = tlRand()
-    if (pick < 0.36) tmpColor.copy(cCanopyA)
-    else if (pick < 0.72) tmpColor.copy(cCanopyB)
-    else tmpColor.copy(cCanopyC)
-    canopyInst.setColorAt(i, tmpColor)
-  }
-  canopyInst.instanceMatrix.needsUpdate = true
-  if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true
-  root.add(canopyInst)
+  // 6. Wooded hills fading into the haze between the fields and Mayon
+  const hills = [
+    { radius: 420, height: 13, tint: '#4B6638', haze: 0.34, seed: 1.7 },
+    { radius: 900, height: 34, tint: '#4A6642', haze: 0.56, seed: 5.2 },
+    { radius: 2100, height: 74, tint: '#4C684E', haze: 0.74, seed: 9.4 },
+  ].map(({ radius, height, tint, haze, seed }) => {
+    const positions: number[] = []
+    const index: number[] = []
+    const steps = 720
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2
+      const roll = 0.55 + 0.25 * Math.sin(a * 5 + seed) + 0.2 * Math.sin(a * 11 + seed * 2.3)
+      const trees = 0.05 * Math.sin(a * 97 + seed) + 0.05 * Math.sin(a * 171 + seed * 3) + 0.035 * Math.sin(a * 263)
+      const top = height * Math.max(0.12, roll + trees)
+      positions.push(Math.cos(a) * radius, -6, Math.sin(a) * radius, Math.cos(a) * radius, top, Math.sin(a) * radius)
+      if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
+    }
+    const geometry = track(new Three.BufferGeometry())
+    geometry.setAttribute('position', new Three.Float32BufferAttribute(positions, 3))
+    geometry.setIndex(index)
+    const material = track(new Three.MeshBasicMaterial({ side: Three.DoubleSide, fog: false }))
+    const mesh = new Three.Mesh(geometry, material)
+    mesh.renderOrder = 20
+    root.add(mesh)
+    return { material, tint: new Three.Color(tint), haze }
+  })
+  const hazeColor = new Three.Color()
+  const lightColor = new Three.Color()
 
   let scrollZ = 0
 
   return {
     group: root,
-    update(dt, speedMps, elapsedSec, palette, sunDirThree) {
+    update(dt, speedMps, elapsedSec, palette, sunDirThree, cameraPosition) {
       if (speedMps > 0.001) {
         scrollZ = (scrollZ + speedMps * dt) % REPEAT_LEN
         scrollGroup.position.z = scrollZ
         if (roadTex) {
           roadTex.offset.y = (roadTex.offset.y + (speedMps * dt) / ROAD_TEX_REPEAT_M) % 1
         }
+        for (const { texture, length } of sliding) {
+          texture.offset.y = (texture.offset.y + (speedMps * dt) / length) % 1
+        }
+        wind.value += dt
+      }
+
+      for (const cell of cells) {
+        if (!cell.far) continue
+        const away = Math.hypot(cell.x - cameraPosition.x, cell.z + scrollZ - cameraPosition.z)
+        cell.far.visible = away > DISTANT_M
+        cell.near.visible = !cell.far.visible
+      }
+
+      hazeColor.set(palette.fogColor)
+      lightColor.set(palette.sunColor).multiplyScalar(Math.min(1, palette.sunIntensity / 3.4))
+      for (const { material, tint, haze } of hills) {
+        material.color.copy(tint).multiply(lightColor).lerp(hazeColor, haze)
       }
 
       waterUniforms.uZenith.value.set(palette.zenith)
@@ -950,6 +952,13 @@ export function createBicolLandscape(
         .normalize()
       waterUniforms.uTime.value = elapsedSec
       waterUniforms.uScrollZ.value = scrollZ
+    },
+    setPlantShare(share) {
+      for (const { near, far, canThin, count } of cells) {
+        if (!canThin) continue
+        near.count = Math.ceil(count * share)
+        if (far) far.count = near.count
+      }
     },
     dispose() {
       for (const item of disposables) {

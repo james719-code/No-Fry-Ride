@@ -62,6 +62,20 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
     return v;
   }
 
+  // Broad shapes decide where clouds sit; finer billows eat into their edges
+  float cloudDensity(vec2 p) {
+    float shape = fbm(p * 0.8);
+    float billow = 0.0;
+    float amp = 0.5;
+    vec2 q = p * 2.6;
+    for (int i = 0; i < 4; i++) {
+      billow += amp * abs(valueNoise(q) * 2.0 - 1.0);
+      q = q * 2.1 + vec2(4.3, 8.1);
+      amp *= 0.5;
+    }
+    return clamp((shape - 0.325 - billow * 0.2) * 3.8, 0.0, 1.0);
+  }
+
   void main() {
     vec3 dir = normalize(vWorldDir);
     float h = clamp(dir.y, 0.0, 1.0);
@@ -88,27 +102,28 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
     float disc = smoothstep(0.9984, 0.9995, sunDot) * 2.5;
     sky += uSunGlow * broadHalo + uSunColor * (tightGlow + disc);
 
-    // Soft drifting tropical cumulus clouds visible across the camera's 4..28 deg sky band
-    if (dir.y > 0.02) {
-      vec2 cloudUv = dir.xz / (dir.y + 0.17);
-      vec2 drift = vec2(uTime * 0.005, uTime * 0.0025);
-      float n1 = fbm(cloudUv * 0.56 + drift + vec2(3.1, -0.6));
-      float n2 = fbm(cloudUv * 1.32 - drift * 0.45 + vec2(5.1, 3.3));
-      float n3 = fbm(cloudUv * 2.65 + drift * 0.9 + vec2(-1.7, 6.2));
-      float shape = n1 * 0.62 + n2 * 0.30 + n3 * 0.16;
-      float density = smoothstep(0.42, 0.71, shape);
+    // Cumulus with flat bases and billowed tops, drawn on a cloud layer overhead
+    if (dir.y > 0.015) {
+      vec2 p = dir.xz / (dir.y + 0.11) * 0.62 + vec2(uTime * 0.004, uTime * 0.002) + vec2(3.1, -0.6);
+      vec2 toSun = normalize(sunD.xz + vec2(0.0001)) * 0.09;
+      float here = cloudDensity(p);
+      float sunward = cloudDensity(p + toSun);
+      float alpha = smoothstep(0.02, 0.30, here);
+      alpha *= smoothstep(0.015, 0.09, dir.y);
+      // Thick parts and sides facing away from the sun turn grey-blue; thin edges glow
+      float lit = clamp(0.92 - here * 0.55 + (here - sunward) * 1.6, 0.0, 1.0);
+      vec3 cloudCol = mix(mix(uCloudShadow, uCloudLight, 0.35), uCloudLight, lit);
+      cloudCol += uSunGlow * pow(sunDot, 12.0) * (1.0 - here) * 0.5;
+      cloudCol = mix(cloudCol, mix(uHorizon, uCloudLight, 0.4), 0.5 * (1.0 - smoothstep(0.02, 0.2, dir.y)));
+      sky = mix(sky, cloudCol, alpha * 0.94);
 
-      float horizonFade = smoothstep(0.02, 0.09, dir.y) * smoothstep(0.92, 0.42, dir.y);
-      float cloudAlpha = density * horizonFade * 0.88;
-
-      // Sculptural cumulus lighting: luminous sunlit tops, soft atmospheric bellies
-      float topLit = smoothstep(0.38, 0.76, n1 * 0.70 + n2 * 0.30 + dir.y * 0.35);
-      float silverLining = pow(sunDot, 5.0) * 0.55;
-      vec3 cloudCol = mix(uCloudShadow, uCloudLight, clamp(topLit + silverLining * 0.35, 0.0, 1.0));
-      cloudCol += uSunGlow * pow(sunDot, 12.0) * 0.50;
-
-      sky = mix(sky, cloudCol, cloudAlpha);
+      // High thin cirrus
+      float streak = fbm(p * vec2(0.45, 1.5) + vec2(9.0, 2.0));
+      sky = mix(sky, uCloudLight, smoothstep(0.52, 0.85, streak) * 0.22 * (1.0 - alpha) * smoothstep(0.1, 0.3, dir.y));
     }
+
+    // Humid tropical air: never a pure, saturated blue
+    sky = mix(vec3(dot(sky, vec3(0.2126, 0.7152, 0.0722))), sky, 0.82);
 
     gl_FragColor = vec4(sky, 1.0);
     #include <tonemapping_fragment>
@@ -141,7 +156,7 @@ export function createSkyDome(Three: typeof THREE): SkySystem {
 
   const mesh = new Three.Mesh(geom, mat)
   mesh.frustumCulled = false
-  mesh.renderOrder = -10
+  mesh.renderOrder = 30 // last, so hidden sky is never worked out
 
   return {
     mesh,
