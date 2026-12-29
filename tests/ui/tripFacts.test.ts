@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busLinesNote, formatTripDuration } from '@/components/tripFacts'
+import { busLinesNote, formatTripDuration, sunTimesNote } from '@/components/tripFacts'
 import { buildSamples } from '@/core/samples'
 import type { Route } from '@/core/types'
 import { ROAD_TIME_FACTOR, VEHICLES } from '@/core/vehicles'
@@ -18,6 +18,11 @@ describe('trip facts', () => {
     expect(formatTripDuration(buildSamples(road, 0, ROAD_TIME_FACTOR.bus))).toBe('About 4 h 5 min, estimated')
     const ferryS = buildSamples(route, 0, ROAD_TIME_FACTOR.bus).filter((s) => s.ferry).reduce((a, s) => a + s.durationS, 0)
     expect(ferryS).toBeCloseTo(1800)
+  })
+  it('gives sunrise and sunset for the starting place and day', () => {
+    const depart = Date.parse('2026-12-29T04:30:00+08:00')
+    expect(sunTimesNote(buildSamples(route, depart, 1))).toBe('Sunrise 6:09 AM · Sunset 5:29 PM')
+    expect(sunTimesNote([])).toBeNull()
   })
   it('names local bus lines in both directions, for buses only', () => {
     expect(busLinesNote('bus', 'Naga City', 'Caramoan')).toBe('Buses on this route: Florencia and MRR')

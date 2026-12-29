@@ -7,7 +7,7 @@ import { PlaceSearch } from '@/components/PlaceSearch'
 import { SeatMap } from '@/components/SeatMap'
 import { SiteNav } from '@/components/SiteNav'
 import { VehicleTrafficControls } from '@/components/VehicleTrafficControls'
-import { busLinesNote, formatTripDuration } from '@/components/tripFacts'
+import { busLinesNote, formatTripDuration, sunTimesNote } from '@/components/tripFacts'
 import { VerdictPanel } from '@/components/VerdictPanel'
 import { formatTripSummaryMeta, parsePlanParams } from '@/components/planParams'
 import { seatAdvice } from '@/components/verdict'
@@ -74,11 +74,14 @@ export function TripPanel({
   const showOpenForm = !hasPlan || isEditing
   const busLines = busLinesNote(trip.vehicleId, trip.from?.name, trip.to?.name)
 
+  const sunTimes = trip.plan && sunTimesNote(trip.plan.samples)
+
   const tripFacts = trip.plan && (
     <div className="flex flex-col gap-1">
       <p className="text-[15px] font-semibold text-foreground">
         {formatTripDuration(trip.plan.samples)}
       </p>
+      {sunTimes && <p className="text-sm text-muted-foreground">{sunTimes}</p>}
       {busLines && <p className="text-sm text-muted-foreground">{busLines}</p>}
       <FerryNote samples={trip.plan.samples} />
     </div>
