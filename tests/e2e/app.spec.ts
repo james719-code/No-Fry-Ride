@@ -73,3 +73,17 @@ test('missing road data gives a clear message', async ({ page }) => {
   await page.goto('/plan/?from=Naga%20City&to=Goa&vehicle=car')
   await expect(page.getByText('The road map did not load.')).toBeVisible()
 })
+
+for (const width of [1280, 375]) {
+  test(`you can go between the home page and the planner at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 })
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Plan a trip' }).click()
+    await expect(page).toHaveURL(/\/plan\/$/)
+    await page.screenshot({ path: `test-results/nav-plan-${width}.png` })
+    await page.getByRole('link', { name: /^Home$|home page$/ }).filter({ visible: true }).click()
+    await expect(page.getByRole('heading', { name: 'Sit on the shady side.' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    await page.screenshot({ path: `test-results/nav-home-${width}.png` })
+  })
+}

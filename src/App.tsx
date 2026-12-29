@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Timeline } from '@/components/Timeline'
 import { TripPanel } from '@/components/TripPanel'
@@ -83,6 +84,8 @@ export default function App({
           places={places}
           placesLoading={placesLoading}
           placesError={placesError}
+          subscribePlayback={playback.subscribe}
+          getExactIndex={playback.getExactIndex}
         />
       </aside>
 
@@ -94,9 +97,11 @@ export default function App({
         <div className="absolute top-2.5 left-2.5 z-10 md:hidden">
           <a
             href="/"
-            className="font-display inline-flex min-h-9 items-center rounded-md border border-border bg-background px-2.5 py-1 text-sm font-bold tracking-tight text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            aria-label="Back to the No-Fry Ride home page"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            No-Fry Ride
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Home
           </a>
         </div>
         <MapView

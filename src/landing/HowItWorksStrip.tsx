@@ -7,6 +7,7 @@
 export function HowItWorksStrip() {
   return (
     <section
+      id="how-it-works"
       aria-labelledby="how-it-works-heading"
       className="border-b-4 border-[var(--landing-night)] bg-[var(--landing-mango)] py-12 text-[var(--landing-night)] sm:py-16"
     >

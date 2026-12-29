@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { CabinView } from '@/cabin/CabinView'
+import { FerryNote } from '@/cabin/FerryNote'
 import { DeparturePicker } from '@/components/DeparturePicker'
 import { PlaceSearch } from '@/components/PlaceSearch'
 import { SeatMap } from '@/components/SeatMap'
+import { SiteNav } from '@/components/SiteNav'
 import { VehicleTrafficControls } from '@/components/VehicleTrafficControls'
 import { VerdictPanel } from '@/components/VerdictPanel'
 import { formatTripSummaryMeta, parsePlanParams } from '@/components/planParams'
@@ -10,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import type { Place } from '@/core/api'
 import type { Vehicle } from '@/core/types'
 import { VEHICLES } from '@/core/vehicles'
+import type { PlaybackFrameListener } from '@/hooks/usePlayback'
 import type { UseTripResult } from '@/hooks/useTrip'
 
 export interface TripPanelProps {
@@ -18,6 +22,8 @@ export interface TripPanelProps {
   placesLoading?: boolean
   placesError?: boolean
   initialSearch?: string
+  subscribePlayback?: (listener: PlaybackFrameListener) => () => void
+  getExactIndex?: () => number
 }
 
 export function TripPanel({
@@ -26,6 +32,8 @@ export function TripPanel({
   placesLoading = false,
   placesError = false,
   initialSearch,
+  subscribePlayback,
+  getExactIndex,
 }: TripPanelProps) {
   const [isEditing, setIsEditing] = useState(false)
   const appliedParamsRef = useRef(false)
@@ -60,6 +68,7 @@ export function TripPanel({
   )
 
   const hasPlan = Boolean(trip.plan)
+  const activeSeatId = trip.selectedSeatId ?? trip.plan?.result.bestSeatId ?? null
   const showOpenForm = !hasPlan || isEditing
 
   const summaryMeta = formatTripSummaryMeta(
@@ -74,12 +83,7 @@ export function TripPanel({
       <header
         className={`hidden md:block ${hasPlan ? 'pb-0.5' : 'border-b border-border pb-3'}`}
       >
-        <a
-          href="/"
-          className="font-display inline-block text-lg font-bold tracking-tight text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          No-Fry Ride
-        </a>
+        <SiteNav />
         {!hasPlan && (
           <p className="mt-0.5 text-sm text-muted-foreground">
             Find the shady seat for your trip in Bicol.
@@ -162,6 +166,8 @@ export function TripPanel({
         </div>
       )}
 
+      {trip.plan && <FerryNote samples={trip.plan.samples} />}
+
       {/* 3. Seat map */}
       <SeatMap
         vehicleId={trip.vehicleId}
@@ -170,6 +176,22 @@ export function TripPanel({
         selectedSeatId={trip.selectedSeatId}
         onSelectSeat={trip.setSelectedSeatId}
       />
+
+      {/* 4. 3D cabin view */}
+      {trip.plan &&
+        trip.plan.samples.length > 0 &&
+        subscribePlayback &&
+        getExactIndex && (
+          <CabinView
+            vehicleId={trip.vehicleId}
+            samples={trip.plan.samples}
+            activeSeatId={activeSeatId}
+            activeSeatLabel={trip.selectedSeatId ? 'You' : 'Best'}
+            subscribePlayback={subscribePlayback}
+            getExactIndex={getExactIndex}
+            onSelectSeat={trip.setSelectedSeatId}
+          />
+        )}
     </div>
   )
 }

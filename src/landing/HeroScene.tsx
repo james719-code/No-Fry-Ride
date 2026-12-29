@@ -284,12 +284,17 @@ export function HeroScene() {
               Bicol Sun &amp; Seat Finder
             </span>
           </div>
-          <a
-            href="#popular-trips"
-            className="hidden min-h-[44px] items-center px-2 text-sm font-semibold text-[var(--landing-cream)] underline decoration-[var(--landing-mango)] decoration-2 underline-offset-4 hover:text-[var(--landing-mango)] sm:inline-flex"
-          >
-            Popular trips
-          </a>
+          <nav aria-label="Site" className="-ml-2 flex items-center gap-2 sm:ml-0 sm:gap-4">
+            <a href="#popular-trips" className="inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-[var(--landing-cream)] underline decoration-[var(--landing-mango)] decoration-2 underline-offset-4 hover:text-[var(--landing-mango)]">
+              Popular trips
+            </a>
+            <a href="#how-it-works" className="inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-[var(--landing-cream)] underline decoration-[var(--landing-mango)] decoration-2 underline-offset-4 hover:text-[var(--landing-mango)]">
+              How it works
+            </a>
+            <a href="/plan/" className="inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-[var(--landing-cream)] underline decoration-[var(--landing-mango)] decoration-2 underline-offset-4 hover:text-[var(--landing-mango)]">
+              Plan a trip
+            </a>
+          </nav>
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
