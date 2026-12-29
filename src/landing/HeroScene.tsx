@@ -21,10 +21,14 @@ import {
   MIN_MINUTES,
   type DriveDirection,
   evaluateBusDemo,
+  formatAdviceLine,
   parseTimeQueryParam,
 } from './sunModel'
 
 const INTRO_DURATION_MS = 3000
+
+/** Longest line the bar can show. Room is always kept for it, or the slider would change length under the finger. */
+const LONGEST_ADVICE = formatAdviceLine(12 * 60 + 50, 'south', 'both-sunny')
 
 export function HeroScene() {
   const [minutes, setMinutes] = useState<number>(DEFAULT_MINUTES)
@@ -284,9 +288,12 @@ export function HeroScene() {
               </button>
             </div>
 
-            <p aria-live="polite" className="hero-advice">
-              {demo.adviceLine}
-            </p>
+            <div className="hero-advice">
+              <span aria-hidden="true" className="hero-advice-room">
+                {LONGEST_ADVICE}
+              </span>
+              <p aria-live="polite">{demo.adviceLine}</p>
+            </div>
           </div>
         </div>
       </div>

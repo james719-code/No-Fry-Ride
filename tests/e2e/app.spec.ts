@@ -222,3 +222,44 @@ test('a walk without shade data says so, and a very long one is refused', async 
   await page.goto('/plan/?from=Naga%20City&to=Caramoan&vehicle=walk')
   await expect(page.getByText(/too far to walk/i)).toBeVisible()
 })
+
+for (const [width, height] of [[1892, 940], [1000, 700], [800, 1000], [740, 360], [375, 812]]) {
+  test(`the home page sun slider keeps its size at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/?t=8')
+    const slider = page.getByRole('slider', { name: 'Move the sun' })
+    await expect(slider).toHaveValue('480')
+    await page.evaluate(() => document.fonts.ready)
+    for (const way of ['Driving north', 'Driving south']) {
+      await page.getByRole('button', { name: way }).click()
+      const sizes = await slider.evaluate(async (el: HTMLInputElement) => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+        const seen = new Set<string>()
+        for (let m = 360; m <= 1080; m += 5) {
+          set.call(el, String(m))
+          el.dispatchEvent(new Event('input', { bubbles: true }))
+          await new Promise((done) => setTimeout(done))
+          const { left, width, top } = el.getBoundingClientRect()
+          seen.add([left, width, top + scrollY].map(Math.round).join())
+        }
+        return [...seen]
+      })
+      expect(sizes).toHaveLength(1)
+    }
+
+    // Holding the mouse still near sunset must not move the time
+    const box = (await slider.boundingBox())!
+    expect(box.width).toBeGreaterThan(150)
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2)
+    await page.mouse.down()
+    let last = 720
+    for (let share = 0.5; share <= 0.99; share += 0.01) {
+      await page.mouse.move(box.x + box.width * share, box.y + box.height / 2)
+      const now = Number(await slider.inputValue())
+      expect(now).toBeGreaterThanOrEqual(last - 5)
+      expect(now - last).toBeLessThanOrEqual(20)
+      last = now
+    }
+    await page.mouse.up()
+  })
+}

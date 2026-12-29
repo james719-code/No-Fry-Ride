@@ -302,7 +302,7 @@
   color: #ffffff;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1160px) {
   .hero-glass-bar {
     flex-direction: row;
     align-items: center;
@@ -321,7 +321,7 @@
   min-width: 0;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1160px) {
   .hero-slider-group {
     flex: 1 1 220px;
   }
@@ -399,7 +399,7 @@
   gap: 0.65rem 1rem;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1160px) {
   .hero-controls-row {
     flex-wrap: nowrap;
     gap: 1.25rem;
@@ -439,10 +439,22 @@
 }
 
 .hero-advice {
-  margin: 0;
+  display: grid;
+  align-items: center;
   font-size: 0.875rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: #ffffff;
+}
+
+.hero-advice > * {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+
+/* Holds the space of the longest line so the slider never changes size */
+.hero-advice-room {
+  visibility: hidden;
 }
 
 @media (min-width: 768px) {
@@ -492,15 +504,22 @@
   }
 
   .hero-slider-group {
-    flex: 1 1 140px;
+    flex: 1 1 200px;
   }
 
   .hero-controls-row {
     flex-wrap: nowrap;
   }
 
+  .hero-dir-btn {
+    padding-inline: 0.6rem;
+  }
+
   .hero-advice {
+    width: 10.5rem;
     font-size: 0.8125rem;
+    line-height: 1.3;
+    white-space: normal;
   }
 }
 
