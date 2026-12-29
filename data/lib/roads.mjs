@@ -1,29 +1,38 @@
 import { distanceMeters, polylineLengthMeters } from './geo.mjs'
+import { createStreetDensity } from './streets.mjs'
 
 export const FLAG_FWD = 1
 export const FLAG_BACK = 2
 export const FLAG_BOTH = 3
 export const FLAG_FERRY = 4
 
-const BASE_SPEED_KMH = {
-  motorway: 80,
-  trunk: 55,
-  primary: 50,
-  secondary: 42,
-  tertiary: 35,
-  unclassified: 28,
-  residential: 22,
-  living_street: 12,
-  service: 15,
-  track: 12,
-  motorway_link: 35,
-  trunk_link: 35,
-  primary_link: 35,
-  secondary_link: 35,
-  tertiary_link: 35,
+/** Kilometres of street per square kilometre at which each speed below applies: open country to town centre. */
+const DENSITY_STEPS = [1, 3, 5.5, 9, 13]
+
+/**
+ * Car speeds in km/h, slowing down and short stops included, from open country to town centre.
+ * Trunk to tertiary come from 4,300 km of GPS recordings in Bicol (data/speeds/measure.mjs).
+ * Unclassified and residential rest on few recordings; the other types are assumed.
+ */
+const SPEED_KMH = {
+  motorway: [80, 80, 80, 80, 80],
+  trunk: [58, 57, 51, 45, 38],
+  primary: [43, 43, 36, 34, 25],
+  secondary: [40, 36, 30, 25, 25],
+  tertiary: [31, 27, 24, 24, 23],
+  unclassified: [20, 18, 16, 15, 15],
+  residential: [15, 14, 13, 12, 12],
+  living_street: [12, 12, 12, 12, 12],
+  service: [12, 12, 12, 12, 12],
+  track: [12, 12, 12, 12, 12],
+  motorway_link: [35, 35, 35, 35, 30],
+  trunk_link: [35, 35, 32, 30, 25],
+  primary_link: [35, 35, 32, 30, 25],
+  secondary_link: [30, 30, 28, 25, 23],
+  tertiary_link: [28, 26, 24, 24, 23],
 }
 
-const ALLOWED_HIGHWAYS = new Set(Object.keys(BASE_SPEED_KMH))
+const ALLOWED_HIGHWAYS = new Set(Object.keys(SPEED_KMH))
 
 const DISALLOWED_SERVICE = new Set(['parking_aisle', 'driveway'])
 const ALLOWED_TRACKTYPE = new Set(['grade1', 'grade2'])
@@ -136,18 +145,23 @@ export function parseMaxspeedKmh(raw) {
 }
 
 /**
- * Compute free-flow speed in km/h for a road way.
+ * Real-life car speed in km/h on a road way, given how built-up the place is.
  * @param {Record<string, string>} tags
+ * @param {number} [density] kilometres of street per square kilometre, see `createStreetDensity`
  * @returns {number}
  */
-export function computeRoadSpeedKmh(tags) {
-  const hw = normTag(tags?.highway)
-  let speed = BASE_SPEED_KMH[hw] ?? 22
+export function computeRoadSpeedKmh(tags, density = 0) {
+  const speeds = SPEED_KMH[normTag(tags?.highway)] ?? SPEED_KMH.residential
+  let next = DENSITY_STEPS.findIndex((step) => density <= step)
+  if (next < 0) next = DENSITY_STEPS.length - 1
+  const last = Math.max(0, next - 1)
+  const span = DENSITY_STEPS[next] - DENSITY_STEPS[last]
+  const share = span > 0 ? Math.min(1, (density - DENSITY_STEPS[last]) / span) : 0
+  let speed = speeds[last] + (speeds[next] - speeds[last]) * share
 
+  // A posted limit only ever slows people down: roads signed 60 are driven at about 47
   const maxspeed = parseMaxspeedKmh(tags?.maxspeed)
-  if (maxspeed !== null) {
-    speed = Math.min(maxspeed * 0.85, 90)
-  }
+  if (maxspeed !== null) speed = Math.min(speed, maxspeed * 0.85)
 
   if (UNPAVED_SURFACES.has(normTag(tags?.surface))) {
     speed *= 0.6
@@ -339,14 +353,13 @@ export function buildRoadGraph(elements, options = {}) {
     }
 
     const flags = computeWayFlags(way.tags, isFerry)
-    const speedKmh = isFerry ? DEFAULT_FERRY_KMH : computeRoadSpeedKmh(way.tags)
     const ferryDurationS = isFerry ? parseDurationSeconds(way.tags.duration) : null
 
     keptWays.push({
       id: way.id,
       isFerry,
       flags,
-      speedKmh,
+      tags: way.tags,
       ferryDurationS,
       nodes: cleanNodes,
     })
@@ -389,7 +402,7 @@ export function buildRoadGraph(elements, options = {}) {
           id: -1000000 - extraConnectors.length,
           isFerry: true,
           flags: FLAG_BOTH | FLAG_FERRY,
-          speedKmh: DEFAULT_FERRY_KMH,
+          tags: {},
           ferryDurationS: null,
           nodes: [match.id, nodeId],
         })
@@ -434,6 +447,7 @@ export function buildRoadGraph(elements, options = {}) {
   }
 
   const rawEdges = []
+  const density = createStreetDensity(rawWays, nodesById)
 
   for (const way of keptWays) {
     const nList = way.nodes
@@ -454,7 +468,14 @@ export function buildRoadGraph(elements, options = {}) {
       if (way.isFerry && way.ferryDurationS !== null) {
         durationS = totalWayLengthM > 0 ? way.ferryDurationS * (lengthM / totalWayLengthM) : way.ferryDurationS
       } else {
-        durationS = lengthM / (way.speedKmh / 3.6)
+        durationS = 0
+        for (let p = 1; p < subCoords.length; p++) {
+          const [a, b] = [subCoords[p - 1], subCoords[p]]
+          const speedKmh = way.isFerry
+            ? DEFAULT_FERRY_KMH
+            : computeRoadSpeedKmh(way.tags, density((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+          durationS += polylineLengthMeters([a, b]) / (speedKmh / 3.6)
+        }
       }
 
       const fromNode = getOrCreateNode(subNodes[0])

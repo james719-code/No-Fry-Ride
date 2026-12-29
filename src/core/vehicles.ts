@@ -155,13 +155,12 @@ export const VEHICLES: Record<RideId, Vehicle> = {
 export const vehicleOf = (id: VehicleId): Vehicle => (id === 'walk' ? walk : VEHICLES[id])
 
 /**
- * Road time compared with a car, allowing for stops and slower driving. Estimates, not measurements.
- * The bus is set from a local rider's 4 hours for Naga to Caramoan; the van and jeepney are fitted to
- * times in travel guides (Legazpi to Donsol: van 1.5 h, jeepney 2 h).
+ * Road time compared with a car, allowing for passenger stops and slower driving. Car times come from
+ * GPS recordings (data/speeds/); these are fitted to 13 real trips listed in tests/core/travelTimes.test.ts.
  */
 export const ROAD_TIME_FACTOR: Record<RideId, number> = {
   car: 1,
-  van: 1.5,
-  jeepney: 1.7,
-  bus: 1.5,
+  van: 1.25,
+  jeepney: 1.55,
+  bus: 1.25,
 }

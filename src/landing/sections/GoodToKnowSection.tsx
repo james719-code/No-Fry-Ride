@@ -42,7 +42,7 @@ export function GoodToKnowSection() {
                 Travel times are estimates
               </dt>
               <dd className="mt-2 text-base leading-relaxed text-[#E7F5F7]">
-                Trip timing is estimated from road geometry and typical speeds, so stops, detours, and traffic can shift when the sun hits your seat.
+                Trip timing is based on GPS recordings of real drives in Bicol and reported bus and van times. Stops, detours, and traffic can shift when the sun hits your seat.
               </dd>
             </div>
 

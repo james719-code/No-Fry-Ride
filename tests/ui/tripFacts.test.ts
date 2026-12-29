@@ -13,9 +13,9 @@ const route: Route = {
 }
 
 describe('trip facts', () => {
-  it('makes a bus take about 4 hours where a car takes 2 h 42 min, and leaves ferries alone', () => {
-    const road = { ...route, ferry: [false, false], durations: [162 * 60, 0] }
-    expect(formatTripDuration(buildSamples(road, 0, ROAD_TIME_FACTOR.bus))).toBe('About 4 h 5 min, estimated')
+  it('makes a bus take about 4 hours where a car takes 3 h 12 min, and leaves ferries alone', () => {
+    const road = { ...route, ferry: [false, false], durations: [192 * 60, 0] }
+    expect(formatTripDuration(buildSamples(road, 0, ROAD_TIME_FACTOR.bus))).toBe('About 4 h, estimated')
     const ferryS = buildSamples(route, 0, ROAD_TIME_FACTOR.bus).filter((s) => s.ferry).reduce((a, s) => a + s.durationS, 0)
     expect(ferryS).toBeCloseTo(1800)
   })

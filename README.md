@@ -32,7 +32,7 @@ No-Fry Ride tells a passenger travelling in the Bicol Region which seat in a car
 - In vehicles, shade from trees, buildings, overhangs and window tint is ignored.
 - Shady walks cover the area around each town centre. Elsewhere the app only shows the way and says it has no shade data.
 - Walking shade is an estimate: outlines and heights come from satellite images, are a few metres off, and miss awnings and new buildings.
-- Travel times are estimates: assumed speeds by road type, slower for vans, buses and jeepneys, with a manual traffic setting instead of live traffic.
+- Travel times are estimates. Car speeds come from about 4,300 km of public GPS recordings on Bicol roads, by road type and slower in towns. Most recordings are from 2010 to 2013, and few cover Partido's side roads or Caramoan. Vans, buses and jeepneys are fitted to 13 real trips. On recordings kept aside for checking, a typical trip was 11 to 12% off. Traffic is a manual setting, not live.
 - Vehicle dimensions, window openings, and seat layouts are typical estimates, not exact blueprints.
 - Sideways tilt on banked curves is not counted, and hills do not change the travel time.
 - Road slopes come from heights 30 m apart that include trees and roofs, so they are estimates, roughest on forest roads. They are capped at 18%.

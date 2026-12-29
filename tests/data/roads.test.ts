@@ -57,17 +57,18 @@ describe('road filtering, speeds, and one-way flags', () => {
 
   it('computes free-flow speeds, maxspeed caps, unpaved factor, and ferry durations', () => {
     expect(computeRoadSpeedKmh({ highway: 'motorway' })).toBe(80)
-    expect(computeRoadSpeedKmh({ highway: 'trunk' })).toBe(55)
-    expect(computeRoadSpeedKmh({ highway: 'primary' })).toBe(50)
+    expect(computeRoadSpeedKmh({ highway: 'trunk' })).toBe(58)
+    expect(computeRoadSpeedKmh({ highway: 'primary' })).toBe(43)
     expect(computeRoadSpeedKmh({ highway: 'primary_link' })).toBe(35)
-    expect(computeRoadSpeedKmh({ highway: 'residential' })).toBe(22)
-    expect(computeRoadSpeedKmh({ highway: 'primary', maxspeed: '60' })).toBeCloseTo(51, 5)
-    expect(computeRoadSpeedKmh({ highway: 'motorway', maxspeed: '120' })).toBe(90)
-    expect(computeRoadSpeedKmh({ highway: 'primary', surface: 'gravel' })).toBeCloseTo(30, 5)
-    expect(computeRoadSpeedKmh({ highway: 'tertiary', maxspeed: '50', surface: 'unpaved' })).toBeCloseTo(
-      50 * 0.85 * 0.6,
-      5,
-    )
+    expect(computeRoadSpeedKmh({ highway: 'residential' })).toBe(15)
+    // Slower in town, evenly in between, and no slower past the densest step
+    expect(computeRoadSpeedKmh({ highway: 'trunk' }, 7.25)).toBeCloseTo(48, 5)
+    expect(computeRoadSpeedKmh({ highway: 'trunk' }, 13)).toBe(38)
+    expect(computeRoadSpeedKmh({ highway: 'trunk' }, 40)).toBe(38)
+    // A limit slows a road down but never speeds it up
+    expect(computeRoadSpeedKmh({ highway: 'primary', maxspeed: '40' })).toBeCloseTo(34, 5)
+    expect(computeRoadSpeedKmh({ highway: 'primary', maxspeed: '80' })).toBe(43)
+    expect(computeRoadSpeedKmh({ highway: 'primary', surface: 'gravel' })).toBeCloseTo(43 * 0.6, 5)
 
     expect(parseDurationSeconds('01:30')).toBe(5400)
     expect(parseDurationSeconds('45')).toBe(2700)

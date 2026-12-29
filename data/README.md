@@ -63,6 +63,12 @@ python data/walk/build.py
 - Input: Overture building outlines, Google Open Buildings 2.5D heights, WRI and Meta tree heights (only windows around the 114 towns are read), OpenStreetMap footpaths, and the streets in `data/raw/roads/`.
 - Output: `public/map/walk/{town id}.bin.gz` and `index.json`. The file layout is described at the top of `build.py`; the reader is `parseWalkTown` in `src/core/walk.ts`.
 
+### 6. `data/speeds/` (real driving speeds)
+- `pull-gps.mjs` collects the public, timestamped GPS tracks shared on OpenStreetMap over Bicol into `data/raw/gps/`. It keeps positions and times only, never names.
+- `measure.mjs` matches them to roads and prints the real speed by road type and by how built-up the place is. The results are written by hand into `SPEED_KMH` in `data/lib/roads.mjs`; rebuild the roads after changing them.
+- Limits: 900,000 points from 1,156 recordings, mostly 2010 to 2013. The vehicle is unknown, so anything that never passes 35 km/h is left out as walking or cycling. There are none between Lagonoy and Caramoan, and few on small roads.
+- Bus, van and jeepney times are fitted to the 13 trips in `tests/core/travelTimes.test.ts`. They come from a local rider (Naga to Caramoan), [GaminTraveler](https://www.gamintraveler.com/2023/11/09/how-to-get-from-naga-to-caramoan/), [LakbayPinas](https://lakbaypinas.com/caramoan-island-hopping-diy-travel-tips-itinerary/), [Rome2Rio](https://www.rome2rio.com/s/Legazpi/Naga-City-Central-Jeep-Terminal), [Gecko Routes](https://www.geckoroutes.com/philippines/legazpi-to-donsol/), [Tabaco City](https://tabacocity.com.ph/?p=44) and other travel guides.
+
 ## Libraries (`data/lib/`)
 - `geo.mjs` — point-in-polygon with holes, Web Mercator tile math, geodesic distance, and grid-indexed region proximity checks (`createRegionIndex`).
 - `bundle.mjs` — `packBundle`, `readBundle`, `bundleNameForTile`.

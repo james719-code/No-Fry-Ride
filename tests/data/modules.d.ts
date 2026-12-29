@@ -154,7 +154,7 @@ declare module '*data/lib/roads.mjs' {
   export function classifyWay(tags: Record<string, string> | undefined): 'road' | 'ferry' | null
   export function computeWayFlags(tags: Record<string, string>, isFerry?: boolean): number
   export function parseMaxspeedKmh(raw: string | undefined): number | null
-  export function computeRoadSpeedKmh(tags: Record<string, string>): number
+  export function computeRoadSpeedKmh(tags: Record<string, string>, density?: number): number
   export function parseDurationSeconds(raw: string | undefined): number | null
   export function buildRoadGraph(
     elements: unknown[],
