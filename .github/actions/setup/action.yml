@@ -1,5 +1,12 @@
 name: Set up
-description: Installs packages and fetches the map files, which are too big for Git
+description: Installs packages and fetches the map files, which are kept in Cloudflare R2
+inputs:
+  cloudflare-api-token:
+    description: Token that can read the R2 bucket
+    required: true
+  cloudflare-account-id:
+    description: Cloudflare account that owns the bucket
+    required: true
 runs:
   using: composite
   steps:
@@ -9,15 +16,9 @@ runs:
         cache: npm
     - run: npm ci
       shell: bash
-    - name: Fetch the map files
+    - run: npm run map:download
       shell: bash
       env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        if [ ! -f data/map-release.json ]; then
-          echo "::error::No map files yet. Run 'npm run map:release' and commit data/map-release.json."
-          exit 1
-        fi
-        gh release download "$(jq -r .tag data/map-release.json)" --pattern map-data.tar.gz --dir "$RUNNER_TEMP" --clobber
-        echo "$(jq -r .sha256 data/map-release.json)  $RUNNER_TEMP/map-data.tar.gz" | sha256sum --check
-        tar -xzf "$RUNNER_TEMP/map-data.tar.gz" -C public
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
+        WRANGLER_SEND_METRICS: 'false'

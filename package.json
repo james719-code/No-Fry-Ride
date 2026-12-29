@@ -11,7 +11,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "preview": "vite preview",
-    "map:release": "node data/release-map.mjs"
+    "map:upload": "node data/map-store.mjs upload",
+    "map:download": "node data/map-store.mjs download"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.2",

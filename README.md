@@ -100,15 +100,23 @@ npm run e2e
 
 ## Going live
 
-The site is plain files on Cloudflare, with no server code. `.github/workflows/deploy.yml` checks every pull request, and puts `main` live after each push if every check passes.
+The site is plain files on Cloudflare Pages, with no server code. `.github/workflows/deploy.yml` checks every pull request, and puts `main` live after each push if every check passes.
+
+The map files are part of the site. A copy is kept in Cloudflare R2 rather than Git, which would hold on to every old version; the workflow fetches it from there.
 
 To set it up once:
 
-1. Create the GitHub repository and push `main`. The first run fails, because the map files are not there yet.
-2. Upload the map files with `npm run map:release` (needs the [GitHub CLI](https://cli.github.com)). They are too big for Git, so they go on a GitHub release.
-3. In the repository settings, under Secrets and variables > Actions, add `CLOUDFLARE_API_TOKEN` (made from Cloudflare's "Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`.
-4. Commit `data/map-release.json` and push. This run deploys.
+1. In the Cloudflare dashboard, turn on R2. Then sign in here and create the storage and the site:
+   ```bash
+   npx wrangler login
+   npx wrangler r2 bucket create no-fry-ride-maps
+   npx wrangler pages project create no-fry-ride --production-branch main
+   ```
+2. Upload the map files with `npm run map:upload`, then commit `data/map-version.json`.
+3. Create a Cloudflare API token with two account permissions: Cloudflare Pages (Edit) and Workers R2 Storage (Read).
+4. Create the GitHub repository. In its settings, under Secrets and variables > Actions, add the token as `CLOUDFLARE_API_TOKEN` and your account ID as `CLOUDFLARE_ACCOUNT_ID`.
+5. Push `main`.
 
-After rebuilding the map, repeat steps 2 and 4.
+After rebuilding the map, repeat step 2 and push. Pull requests from forks cannot fetch the map files, so their checks fail; run those yourself.
 
 **Caching.** `public/_headers` lets browsers keep scripts, pictures, fonts and map files for a year. Each has a version in its address that changes with the file, so updates still arrive at once. The build also repacks the two road files to about a third of their size (`build/mapFiles.ts`).
