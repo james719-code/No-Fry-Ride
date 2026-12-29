@@ -10,7 +10,8 @@
     "lint": "oxlint",
     "test": "vitest run",
     "e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "map:release": "node data/release-map.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.2",

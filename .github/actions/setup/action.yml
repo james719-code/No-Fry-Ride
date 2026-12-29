@@ -1,0 +1,23 @@
+name: Set up
+description: Installs packages and fetches the map files, which are too big for Git
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+    - run: npm ci
+      shell: bash
+    - name: Fetch the map files
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        if [ ! -f data/map-release.json ]; then
+          echo "::error::No map files yet. Run 'npm run map:release' and commit data/map-release.json."
+          exit 1
+        fi
+        gh release download "$(jq -r .tag data/map-release.json)" --pattern map-data.tar.gz --dir "$RUNNER_TEMP" --clobber
+        echo "$(jq -r .sha256 data/map-release.json)  $RUNNER_TEMP/map-data.tar.gz" | sha256sum --check
+        tar -xzf "$RUNNER_TEMP/map-data.tar.gz" -C public

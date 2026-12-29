@@ -97,3 +97,18 @@ npm run e2e
 ```
 
 `npm run e2e` runs the browser tests in Microsoft Edge and needs the map data built first.
+
+## Going live
+
+The site is plain files on Cloudflare, with no server code. `.github/workflows/deploy.yml` checks every pull request, and puts `main` live after each push if every check passes.
+
+To set it up once:
+
+1. Create the GitHub repository and push `main`. The first run fails, because the map files are not there yet.
+2. Upload the map files with `npm run map:release` (needs the [GitHub CLI](https://cli.github.com)). They are too big for Git, so they go on a GitHub release.
+3. In the repository settings, under Secrets and variables > Actions, add `CLOUDFLARE_API_TOKEN` (made from Cloudflare's "Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`.
+4. Commit `data/map-release.json` and push. This run deploys.
+
+After rebuilding the map, repeat steps 2 and 4.
+
+**Caching.** `public/_headers` lets browsers keep scripts, pictures, fonts and map files for a year. Each has a version in its address that changes with the file, so updates still arrive at once. The build also repacks the two road files to about a third of their size (`build/mapFiles.ts`).
