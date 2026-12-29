@@ -1,9 +1,12 @@
 import { TripError, type TripErrorCode, type TripPlan, type TripRequest } from '../core/api'
 import { analyseTrip } from '../core/exposure'
+import { createHeightReader, mountainTiles, openSkyAlong } from '../core/mountains'
 import { parseRoads } from '../core/roads'
 import { createRouter, type Router } from '../core/routing'
 import { buildSamples } from '../core/samples'
+import type { Sample } from '../core/types'
 import { ROAD_TIME_FACTOR, VEHICLES } from '../core/vehicles'
+import { loadTerrain } from './terrainTiles'
 
 export interface WorkerPlanRequest {
   id: number
@@ -62,6 +65,19 @@ function getRouter(): Promise<Router> {
   return routerPromise
 }
 
+/** Marks where mountains hide the sun. A trip is still worth showing without it, so failing is fine. */
+async function addMountainShade(samples: Sample[]): Promise<boolean> {
+  try {
+    const heightAt = createHeightReader(await loadTerrain(mountainTiles(samples)))
+    openSkyAlong(samples, heightAt).forEach((sky, i) => {
+      if (sky < 1) samples[i].openSky = sky
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
 async function handleRequest({ id, request }: WorkerPlanRequest): Promise<void> {
   try {
     const router = await getRouter()
@@ -69,8 +85,9 @@ async function handleRequest({ id, request }: WorkerPlanRequest): Promise<void> 
     const roadTimeFactor = request.traffic * ROAD_TIME_FACTOR[request.vehicleId]
     const samples = buildSamples(route, request.departMs, roadTimeFactor)
     const vehicle = VEHICLES[request.vehicleId]
-    const result = analyseTrip(vehicle, samples)
-    workerSelf.postMessage({ id, ok: true, plan: { route, samples, result } })
+    const mountainsChecked = await addMountainShade(samples)
+    const result = analyseTrip(vehicle, samples, samples.map((s) => s.openSky ?? 1))
+    workerSelf.postMessage({ id, ok: true, plan: { route, samples, result, mountainsChecked } })
   } catch (err: unknown) {
     const code: TripErrorCode = err instanceof TripError ? err.code : 'data-missing'
     workerSelf.postMessage({ id, ok: false, code })

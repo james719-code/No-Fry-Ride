@@ -48,6 +48,7 @@ export function describeSunDirection(sunDir: Vec3): string {
  * Live one-line readout for the cabin view:
  * - On a ferry: "On the ferry"
  * - At night: "No sun now"
+ * - Behind a mountain: e.g. "5:10 PM: sun behind a mountain"
  * - Daytime on road: e.g. "8:45 AM: sun from the left, on this seat now"
  *   or "8:45 AM: sun from the left, this seat is shaded" (when activeSeatExposure is given).
  */
@@ -59,6 +60,9 @@ export function formatCabinStatus(
 ): string {
   if (sample.ferry) return 'On the ferry'
   if (sun.elevation <= 0 || sunDir[2] <= 0) return 'No sun now'
+  if ((sample.openSky ?? 1) <= 0) {
+    return `${formatPhClockTime(sample.timeMs)}: sun behind a mountain`
+  }
   const base = `${formatPhClockTime(sample.timeMs)}: ${describeSunDirection(sunDir)}`
   if (activeSeatExposure === undefined) return base
   return activeSeatExposure > 0

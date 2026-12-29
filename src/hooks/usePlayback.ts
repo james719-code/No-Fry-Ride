@@ -143,6 +143,7 @@ export function interpolateSample(
     durationS: t < 0.5 ? a.durationS : b.durationS,
     distanceM: a.distanceM + (b.distanceM - a.distanceM) * t,
     ferry: t < 0.5 ? a.ferry : b.ferry,
+    openSky: (a.openSky ?? 1) * (1 - t) + (b.openSky ?? 1) * t,
   }
 }
 

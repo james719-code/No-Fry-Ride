@@ -26,6 +26,8 @@ export interface Sample {
   /** Metres from the start of the route to the middle of this sample. */
   distanceM: number
   ferry: boolean
+  /** Share of the sun that clears the mountains, 0..1. Left out means open sky. */
+  openSky?: number
 }
 
 export interface SunPosition {

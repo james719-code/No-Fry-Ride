@@ -726,7 +726,7 @@ export function createSunLayer(
         sunDirVec.set(sx, sy, sz).normalize()
         rayQuat.setFromUnitVectors(upAxis, sunDirVec)
         sunRayMesh.quaternion.copy(rayQuat)
-        sunRayMesh.visible = true
+        sunRayMesh.visible = (currentSample.openSky ?? 1) > 0
 
         arcMat.opacity = 0.88
         hourDotMat.opacity = 0.9

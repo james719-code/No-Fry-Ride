@@ -21,6 +21,8 @@ export interface TripPlan {
   route: Route
   samples: Sample[]
   result: TripResult
+  /** False when the terrain could not be loaded, so mountain shade is not in the result. */
+  mountainsChecked?: boolean
 }
 
 export type TripErrorCode = 'no-route' | 'outside-bicol' | 'same-place' | 'data-missing'

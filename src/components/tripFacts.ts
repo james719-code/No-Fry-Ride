@@ -1,5 +1,7 @@
 import type { Sample, VehicleId } from '@/core/types'
 import { formatFerryDuration } from '@/cabin/status'
+import type { TripPlan } from '@/core/api'
+import { mountainMinutes } from '@/core/mountains'
 import { sunriseSunset } from '@/core/sun'
 
 /** Whole-trip time after vehicle, traffic and ferries, e.g. "About 4 h 5 min, estimated". */
@@ -20,6 +22,13 @@ export function sunTimesNote(samples: readonly Sample[]): string | null {
   // Some browsers put a narrow no-break space before AM and PM
   const clock = (ms: number) => phClock.format(ms).replace(/\s/g, ' ')
   return `Sunrise ${clock(times.riseMs)} · Sunset ${clock(times.setMs)}`
+}
+
+/** e.g. "Mountains hide the sun for about 12 min", or null when they make no difference. */
+export function mountainNote(plan: Pick<TripPlan, 'samples' | 'mountainsChecked'>): string | null {
+  if (plan.mountainsChecked === false) return 'Shade from mountains did not load, so it is not counted'
+  const minutes = Math.round(mountainMinutes(plan.samples))
+  return minutes > 0 ? `Mountains hide the sun for about ${minutes} min` : null
 }
 
 /** Bus companies on local routes, named by a rider from the area. */

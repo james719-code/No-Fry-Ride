@@ -19,6 +19,7 @@ No-Fry Ride tells a passenger travelling in the Bicol Region which seat in a car
 - Your trip is routed offline across a Bicol road and ferry graph, scaled by the traffic level you pick.
 - The route is split into short steps (at most 15 seconds each) with location, travel heading, and Philippine clock time, leaving ferry crossings out of the seat totals.
 - At each step, the sun's azimuth and elevation are calculated and rotated into the vehicle's own frame.
+- The land toward the sun is checked against the terrain, so a mountain that hides a low sun counts as shade.
 - For every seat, rays from head, torso, and lap are tested against the vehicle's window openings so light never passes through walls or the roof.
 - Passenger seats are ranked by weighted sun time across the road part of the trip, and the shadiest seats are recommended.
 
@@ -29,7 +30,7 @@ No-Fry Ride tells a passenger travelling in the Bicol Region which seat in a car
 - Ignores shade from trees, buildings, overhangs, and window tint.
 - Travel times are estimates: assumed speeds by road type, slower for vans, buses and jeepneys, with a manual traffic setting instead of live traffic.
 - Vehicle dimensions, window openings, and seat layouts are typical estimates, not exact blueprints.
-- Terrain elevation is coarse and used for the 3D map, not for hill-shadow blocking along the road.
+- Mountain shade uses coarse terrain (heights about 650 m apart, peaks 3-9% low). It covers mountains more than 1 km away; smaller hills beside the road are not counted.
 
 ## Data credits
 

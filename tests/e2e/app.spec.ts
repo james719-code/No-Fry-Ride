@@ -79,6 +79,26 @@ test('a small phone gets a long time slider and no empty space below the planner
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
 })
 
+test('Mayon hides the late sun between Legazpi and Tabaco', async ({ page }) => {
+  await page.goto('/plan/')
+  await page.locator('input[type=date]').fill('2026-12-29')
+  await page.locator('input[type=time]').fill('16:20')
+  for (const [box, name] of [[0, 'Legazpi City'], [1, 'Tabaco City']] as const) {
+    await page.getByRole('combobox').nth(box).fill(name)
+    await page.getByRole('option').first().click()
+  }
+  await expect(page.getByText(/^Mountains hide the sun for about \d+ min$/)).toBeVisible()
+  const slider = page.getByRole('slider', { name: 'Trip timeline' })
+  const hidden = page.getByText(/: sun behind a mountain$/)
+  await slider.focus()
+  for (let i = 0; i < 10 && !(await hidden.isVisible()); i++) {
+    await page.keyboard.press('Shift+ArrowRight')
+    await page.waitForTimeout(1100)
+  }
+  await expect(hidden).toBeVisible()
+  await page.screenshot({ path: 'test-results/mountain.png' })
+})
+
 test('missing road data gives a clear message', async ({ page }) => {
   await page.route('**/map/roads.bin', (r) => r.fulfill({ status: 404 }))
   await page.goto('/plan/?from=Naga%20City&to=Goa&vehicle=car')

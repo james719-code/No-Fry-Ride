@@ -602,9 +602,10 @@ export function createCabinScene(
     const sunDir: Vec3 = sunVector(sun, sample.heading)
     const activeSeat = resolveActiveSeat()
     const activeExp = activeSeat ? seatExposure(vehicle, activeSeat, sunDir) : undefined
+    const openSky = sample.openSky ?? 1
     const statusText = formatCabinStatus(sample, sun, sunDir, activeExp)
 
-    if (sun.elevation <= 0 || sunDir[2] <= 0) {
+    if (sun.elevation <= 0 || sunDir[2] <= 0 || openSky <= 0) {
       clearSunlightGeometry()
       setAllPeopleShade()
       return statusText
@@ -675,7 +676,7 @@ export function createCabinScene(
 
     if (peopleMesh) {
       for (let i = 0; i < vehicle.seats.length; i++) {
-        const exposure = seatExposure(vehicle, vehicle.seats[i], sunDir)
+        const exposure = seatExposure(vehicle, vehicle.seats[i], sunDir) * openSky
         const step = exposureToStep(exposure)
         tmpColor.set(palette.steps[step])
         peopleMesh.setColorAt(i, tmpColor)
