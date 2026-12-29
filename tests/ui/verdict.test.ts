@@ -69,6 +69,18 @@ describe('seatAdvice', () => {
     expect(advice.detail).toBe('Best from row 4 back, but not by the left window. No sun on this trip.')
   })
 
+  it('says so when even the best side is sunny for most of the trip', () => {
+    const result = makeBusResult(35, (_id, x) =>
+      x < -0.2 ? { sun: 34, weighted: 20 } : { sun: 35, weighted: 33 },
+    )
+    const advice = seatAdvice(result, VEHICLES.bus)
+    expect(advice.headline).toBe('Sunny in every seat.')
+    expect(advice.detail).toBe(
+      'The left side gets a little less. Even the best seat gets about 34 of 35 min.',
+    )
+    expect(advice.tone).toBe('sun')
+  })
+
   it('handles a bus with many seats tied at zero sun without printing (0 min)', () => {
     const result = makeBusResult(118, (seatId, x) => {
       if (x < -0.2) return { sun: 48, weighted: 40 }

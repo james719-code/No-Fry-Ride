@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { Timeline } from '@/components/Timeline'
 import { TripPanel } from '@/components/TripPanel'
 import type { Place, Planner } from '@/core/api'
+import type { LngLat } from '@/core/types'
+import { usePlayback } from '@/hooks/usePlayback'
 import { useTrip } from '@/hooks/useTrip'
+import { MapView } from '@/map/MapView'
 import { loadPlaces } from '@/services/places'
 import { createWorkerPlanner } from '@/services/planner'
 
@@ -48,6 +52,24 @@ export default function App({
   const placesError = !initialPlaces && loadedPlaces.status === 'error'
 
   const trip = useTrip(planner)
+  const { from, to, setFrom, setTo } = trip
+  const activeSeatId = trip.selectedSeatId ?? trip.plan?.result.bestSeatId ?? null
+  const playback = usePlayback(trip.plan?.samples.length ?? 0, trip.plan)
+
+  // A map click only fills an empty place, so a stray click never changes a planned trip.
+  const handleMapPick = useCallback(
+    (coord: LngLat) => {
+      const picked: Place = {
+        name: `${coord[1].toFixed(4)}, ${coord[0].toFixed(4)}`,
+        area: 'Map pin',
+        kind: 'pin',
+        coord,
+      }
+      if (!from) setFrom(picked)
+      else if (!to) setTo(picked)
+    },
+    [from, to, setFrom, setTo],
+  )
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground md:flex-row">
@@ -77,7 +99,22 @@ export default function App({
             No-Fry Ride
           </a>
         </div>
-        <div data-slot="map" className="size-full" />
+        <MapView
+          plan={trip.plan}
+          seatId={activeSeatId}
+          vehicleId={trip.vehicleId}
+          index={playback.index}
+          onPick={handleMapPick}
+          startLabel={from?.name}
+          endLabel={to?.name}
+          subscribePlayback={playback.subscribe}
+          getExactIndex={playback.getExactIndex}
+        />
+        {trip.plan && trip.plan.samples.length > 0 && (
+          <div className="pointer-events-none absolute right-12 bottom-2 left-2 z-20 flex justify-center md:inset-x-3 md:bottom-8">
+            <Timeline plan={trip.plan} seatId={activeSeatId} playback={playback} />
+          </div>
+        )}
       </main>
     </div>
   )

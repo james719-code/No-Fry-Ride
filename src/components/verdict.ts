@@ -348,6 +348,25 @@ export function seatAdvice(
     }
   }
 
+  // When even the best seats are sunny for most of the trip, say so instead of promising shade.
+  const leastWeighted = average(repGoodEntries.map((entry) => entry.result.weightedMinutes))
+  if (advisedSunMin >= 0.6 * result.roadMinutes && leastWeighted >= 0.3 * result.roadMinutes) {
+    const where =
+      side === 'left' || side === 'right'
+        ? `The ${side} side gets a little less.`
+        : side === 'front' || side === 'back'
+          ? `The ${side} gets a little less.`
+          : `${capitalizeFirst(bestEntry.seat.label)} gets a little less.`
+    return {
+      headline: 'Sunny in every seat.',
+      detail: `${where} Even the best seat gets about ${Math.round(bestEntry.result.sunMinutes)} of ${roadMin} min.`,
+      tone: 'sun',
+      side,
+      goodSeatIds,
+      kind: 'advice',
+    }
+  }
+
   // 4. General advice detail
   const run = findRunToBackStartRow(
     passengerEntries,

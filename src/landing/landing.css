@@ -1,0 +1,199 @@
+@import "@fontsource-variable/bricolage-grotesque";
+
+/*
+ * Poster palette for the No-Fry Ride landing page.
+ * Defined once under .landing and locked against dark mode.
+ */
+.landing {
+  --landing-cobalt: #1741a8;
+  --landing-mango: #f5b818;
+  --landing-chili: #c42020;
+  --landing-leaf: #197038;
+  --landing-hibiscus: #b81f5b;
+  --landing-cream: #fbf4e4;
+  --landing-night: #0f1a38;
+
+  /* Lock shadcn / base tokens inside .landing so dark mode never alters the poster. */
+  --background: var(--landing-cream);
+  --foreground: var(--landing-night);
+  --primary: var(--landing-mango);
+  --primary-foreground: var(--landing-night);
+  --border: var(--landing-night);
+  --ring: var(--landing-night);
+
+  color-scheme: light;
+  background-color: var(--landing-cream);
+  color: var(--landing-night);
+  font-family: 'Geist Variable', sans-serif;
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+html:has(.landing),
+body:has(.landing) {
+  color-scheme: light;
+  background-color: #0f1a38;
+  color: #0f1a38;
+  overflow-x: clip;
+}
+
+.landing-display {
+  font-family: 'Bricolage Grotesque Variable', 'Geist Variable', sans-serif;
+  font-variation-settings: 'opsz' 72, 'wdth' 100;
+}
+
+/* Crisp screen-print offset ink shadow (zero blur). */
+.landing-ink-shadow {
+  box-shadow: 4px 4px 0 var(--landing-night);
+}
+
+.landing-ink-shadow-sm {
+  box-shadow: 3px 3px 0 var(--landing-night);
+}
+
+.landing-ink-shadow-cream {
+  box-shadow: 4px 4px 0 var(--landing-cream);
+}
+
+/* Primary poster CTA button */
+.landing-cta {
+  background-color: var(--landing-mango);
+  color: var(--landing-night);
+  border: 2.5px solid var(--landing-night);
+  box-shadow: 4px 4px 0 var(--landing-night);
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.landing-cta:hover {
+  background-color: var(--landing-cream);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--landing-night);
+}
+
+.landing-cta:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--landing-night);
+}
+
+/* Accessible focus outlines that stay crisp on both light and dark poster fills */
+.landing a:focus-visible,
+.landing button:focus-visible,
+.landing input:focus-visible {
+  outline: 3px solid var(--landing-mango);
+  outline-offset: 3px;
+}
+
+.landing .focus-ink:focus-visible {
+  outline: 3px solid var(--landing-night);
+  outline-offset: 3px;
+}
+
+/* Sun time slider: generous 44px touch height, flat poster track & sun thumb */
+.landing-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.landing-slider::-webkit-slider-runnable-track {
+  height: 10px;
+  background-color: var(--landing-night);
+  border: 2px solid var(--landing-night);
+  border-radius: 999px;
+}
+
+.landing-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -11px;
+  border-radius: 999px;
+  background-color: var(--landing-mango);
+  border: 3px solid var(--landing-night);
+  box-shadow: 2px 2px 0 var(--landing-night);
+  transition: transform 120ms ease;
+}
+
+.landing-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+}
+
+.landing-slider::-moz-range-track {
+  height: 10px;
+  background-color: var(--landing-night);
+  border: 2px solid var(--landing-night);
+  border-radius: 999px;
+}
+
+.landing-slider::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background-color: var(--landing-mango);
+  border: 3px solid var(--landing-night);
+  box-shadow: 2px 2px 0 var(--landing-night);
+  transition: transform 120ms ease;
+}
+
+/* Ticket-style route cards */
+.landing-ticket {
+  border: 2.5px solid var(--landing-night);
+  box-shadow: 5px 5px 0 var(--landing-night);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.landing-ticket:hover {
+  transform: translate(-2px, -3px);
+  box-shadow: 7px 8px 0 var(--landing-night);
+}
+
+.landing-ticket:active {
+  transform: translate(2px, 2px);
+  box-shadow: 3px 3px 0 var(--landing-night);
+}
+
+.landing-ticket-cobalt {
+  background-color: var(--landing-cobalt);
+  color: var(--landing-cream);
+}
+
+.landing-ticket-mango {
+  background-color: var(--landing-mango);
+  color: var(--landing-night);
+}
+
+.landing-ticket-chili {
+  background-color: var(--landing-chili);
+  color: var(--landing-cream);
+}
+
+.landing-ticket-leaf {
+  background-color: var(--landing-leaf);
+  color: var(--landing-cream);
+}
+
+/* Smooth flat-band color stepping on the SVG poster */
+.landing-sky-band {
+  transition: fill 220ms ease;
+}
+
+.landing-seat-fill {
+  transition: fill 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing *,
+  .landing-cta,
+  .landing-ticket,
+  .landing-sky-band,
+  .landing-seat-fill,
+  .landing-slider::-webkit-slider-thumb,
+  .landing-slider::-moz-range-thumb {
+    transition: none !important;
+    animation: none !important;
+  }
+}

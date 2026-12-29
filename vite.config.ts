@@ -6,6 +6,8 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   // Each checkout keeps its own cache, because the worktrees share one node_modules folder.
   cacheDir: '.vite',
+  // Map data changes in bulk during a data build, and worker checkouts are separate apps.
+  server: { watch: { ignored: ['**/public/map/**', '**/data/**', '**/.agy/**'] } },
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   worker: { format: 'es' },
