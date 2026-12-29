@@ -17,8 +17,8 @@ export const DEFAULT_MINUTES = 8 * 60 // 8:00 AM
 /** Difference below which left and right sides are treated as equal. */
 export const EQUAL_EXPOSURE_EPSILON = 0.05
 
-/** When even the better side is this sunny, low sun is crossing the whole bus and no side is shady. */
-export const BOTH_SUNNY_EXPOSURE = 0.6
+/** Sides this sunny are not worth calling a free choice. */
+const SUNNY_EXPOSURE = 0.2
 
 export type DriveDirection = 'north' | 'south'
 export type SideRecommendation = 'left' | 'right' | 'either' | 'both-sunny'
@@ -432,10 +432,22 @@ export function evaluateBusDemo(
     rightSeats.reduce((sum, item) => sum + item.exposure, 0) / Math.max(1, rightSeats.length)
 
   let side: SideRecommendation = 'either'
-  if (Math.min(leftAvg, rightAvg) >= BOTH_SUNNY_EXPOSURE) {
-    side = 'both-sunny'
-  } else if (Math.abs(leftAvg - rightAvg) >= EQUAL_EXPOSURE_EPSILON) {
+  if (Math.abs(leftAvg - rightAvg) >= EQUAL_EXPOSURE_EPSILON) {
     side = leftAvg < rightAvg ? 'left' : 'right'
+  }
+  // With a low sun a side can win on average while its window seats are the sunniest on board.
+  const windowAvg = (entries: SeatExposureEntry[]) => {
+    const atWindow = entries.filter((entry) => Math.abs(entry.seat.x) > 0.9)
+    return atWindow.reduce((sum, entry) => sum + entry.exposure, 0) / atWindow.length
+  }
+  const leftWindow = windowAvg(leftSeats)
+  const rightWindow = windowAvg(rightSeats)
+  if (
+    (side === 'left' && leftWindow > rightWindow) ||
+    (side === 'right' && rightWindow > leftWindow) ||
+    (side === 'either' && Math.min(leftAvg, rightAvg) > SUNNY_EXPOSURE)
+  ) {
+    side = 'both-sunny'
   }
 
   return {

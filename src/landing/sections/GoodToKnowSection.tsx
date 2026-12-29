@@ -33,7 +33,7 @@ export function GoodToKnowSection() {
                 Clear sky only
               </dt>
               <dd className="mt-2 text-base leading-relaxed text-[#E7F5F7]">
-                Models direct sun against the road and cabin windows. It does not factor in clouds, trees, window tint, or live traffic.
+                Models direct sun against the road and cabin windows. It does not factor in clouds, trees, window tint, or live traffic. It assumes about half the seats are taken.
               </dd>
             </div>
 

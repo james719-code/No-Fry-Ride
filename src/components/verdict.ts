@@ -45,6 +45,16 @@ function average(values: number[]): number {
   return values.reduce((sum, v) => sum + v, 0) / values.length
 }
 
+/** Average for the seats furthest from the middle, which are the ones by the window. */
+function outerAverage(entries: SeatEntry[]): number {
+  const edge = Math.max(...entries.map((entry) => Math.abs(entry.seat.x)))
+  return average(
+    entries
+      .filter((entry) => Math.abs(entry.seat.x) >= edge - 0.05)
+      .map((entry) => entry.result.weightedMinutes),
+  )
+}
+
 function extractRowNumber(seat: Seat, vehicleId: VehicleId): number | null {
   const rowLabel = /\brow\s+(\d+)\b/i.exec(seat.label)
   if (rowLabel) return Number(rowLabel[1])
@@ -251,7 +261,12 @@ export function seatAdvice(
   if (leftEntries.length > 0 && rightEntries.length > 0) {
     const leftAvg = average(leftEntries.map((e) => e.result.weightedMinutes))
     const rightAvg = average(rightEntries.map((e) => e.result.weightedMinutes))
-    if (Math.abs(leftAvg - rightAvg) >= diffThreshold - 1e-9) {
+    // With a low sun a side can win on average while its window seats are the sunniest on board.
+    const leftWindow = outerAverage(leftEntries)
+    const rightWindow = outerAverage(rightEntries)
+    const windowsAgree =
+      rightAvg < leftAvg ? rightWindow <= leftWindow + 1e-9 : leftWindow <= rightWindow + 1e-9
+    if (windowsAgree && Math.abs(leftAvg - rightAvg) >= diffThreshold - 1e-9) {
       if (rightAvg < leftAvg) {
         side = 'right'
         generalHeadline = 'Sit on the right.'
@@ -283,6 +298,15 @@ export function seatAdvice(
         }
       }
     }
+  }
+
+  // Never send people to one side while most good seats are on the other: name the seat instead.
+  const goodOn = (where: AdviceSide) =>
+    goodEntries.filter((entry) => isOnAdvisedSide(entry.seat, where, frontCutY, backCutY)).length
+  const opposite = { left: 'right', right: 'left', front: 'back', back: 'front' } as const
+  if (side !== null && (goodOn(side) === 0 || goodOn(side) < goodOn(opposite[side]))) {
+    side = null
+    generalHeadline = `Best: ${lowercaseFirst(bestEntry.seat.label)}.`
   }
 
   const advisedGoodEntries = goodEntries.filter((entry) =>
@@ -395,11 +419,7 @@ export function seatAdvice(
     const maxAbsX = Math.max(
       ...passengerEntries.map((entry) => Math.abs(entry.seat.x)),
     )
-    const rankedGood = [...goodEntries].sort((a, b) => {
-      const aSide = isOnAdvisedSide(a.seat, side, frontCutY, backCutY) ? 0 : 1
-      const bSide = isOnAdvisedSide(b.seat, side, frontCutY, backCutY) ? 0 : 1
-      if (aSide !== bSide) return aSide - bSide
-
+    const rankedGood = [...repGoodEntries].sort((a, b) => {
       const aWin = isWindowSeat(a.seat, maxAbsX) ? 0 : 1
       const bWin = isWindowSeat(b.seat, maxAbsX) ? 0 : 1
       if (aWin !== bWin) return aWin - bWin

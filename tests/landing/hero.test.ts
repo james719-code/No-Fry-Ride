@@ -57,14 +57,16 @@ describe('evaluateBusDemo (Naga, 21 March, VEHICLES.bus)', () => {
     expect(evaluateBusDemo(15 * 60, 'south').side).toBe('left')
   })
 
-  it('never calls the sunny side shady when low sun crosses the whole bus', () => {
-    for (const direction of ['north', 'south'] as const) {
-      for (const minutes of [6 * 60 + 5, 6 * 60 + 30, 7 * 60, 17 * 60, 17 * 60 + 30]) {
-        const state = evaluateBusDemo(minutes, direction)
-        expect(state.side).toBe('both-sunny')
-        expect(state.adviceLine).toContain('low sun reaches both sides.')
-      }
+  it('never recommends the sunny side, even when the sun is low', () => {
+    for (let minutes = 6 * 60; minutes <= 18 * 60; minutes += 15) {
+      if (Math.abs(minutes - 12 * 60) <= 45) continue // the sun changes sides around noon
+      const morning = minutes < 12 * 60
+      expect(evaluateBusDemo(minutes, 'north').side).not.toBe(morning ? 'right' : 'left')
+      expect(evaluateBusDemo(minutes, 'south').side).not.toBe(morning ? 'left' : 'right')
     }
+    expect(evaluateBusDemo(6 * 60 + 30, 'north').side).toBe('left')
+    expect(evaluateBusDemo(17 * 60 + 15, 'north').side).toBe('both-sunny')
+    expect(evaluateBusDemo(17 * 60 + 15, 'north').adviceLine).toContain('low sun reaches both sides.')
   })
 
   it('maps seat exposure cleanly onto the 5-step teal-to-orange scale', () => {
